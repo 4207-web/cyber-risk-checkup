@@ -1,0 +1,637 @@
+/* Cyber Risk Checkup assessor portal.
+   Runs entirely in the browser. Rules and assessments live in the private data repo
+   (rules/rules.json, assessments/*.json) and are reached with a fine-grained token.
+   Every change is also kept on this device, so work is never lost if GitHub is unreachable. */
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS = {
+  get(k, d) { try { const v = localStorage.getItem('crc.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { localStorage.setItem('crc.' + k, JSON.stringify(v)); },
+  del(k) { localStorage.removeItem('crc.' + k); }
+};
+const AREAS = ['Govern','Identify','Protect','Detect','Respond','Recover','AI risks'];
+const SESSIONS = ['1 Pre-work','2 Documents','3 Owner interview','4 Finance interview','5 Screen share'];
+const WPTS = {Critical:5, High:3, Normal:1};
+const EFF = ['S','M','L'];
+const LOSS = ['Money loss','Account takeover','Ransomware or outage','Data exposure','Detection and response','Governance'];
+const EV = ['Verified','Told only','Not collected'];
+const today = () => new Date().toISOString().slice(0,10);
+const fmtTime = iso => iso ? new Date(iso).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : '';
+const pct = x => x == null ? '' : Math.round(x*100) + '%';
+
+let RULES = LS.get('rules', null);
+let CONN = LS.get('conn', null);              // {owner, repo, token}
+let INDEX = LS.get('index', {});              // id -> {client, updatedAt, status, sha, dirty, file, progress}
+let A = null;                                  // open assessment
+let tab = 'intake';
+let pushTimer = null, syncing = false, lastErr = '';
+
+/* ---------- GitHub ---------- */
+const b64e = s => { const u = new TextEncoder().encode(s); let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(b); };
+const b64d = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,'')), c => c.charCodeAt(0)));
+async function gh(path, opt = {}) {
+  if (!CONN || !CONN.token) throw new Error('Not connected');
+  const r = await fetch(`https://api.github.com/repos/${encodeURIComponent(CONN.owner)}/${encodeURIComponent(CONN.repo)}/${path}`, {
+    method: opt.method || 'GET', cache: 'no-store', keepalive: !!opt.keepalive,
+    headers: Object.assign({Accept:'application/vnd.github+json', Authorization:'Bearer ' + CONN.token, 'X-GitHub-Api-Version':'2022-11-28'}, opt.body ? {'Content-Type':'application/json'} : {}),
+    body: opt.body ? JSON.stringify(opt.body) : undefined
+  });
+  if (r.status === 404 && !opt.body) return null;
+  if (!r.ok) { const j = await r.json().catch(() => ({})); const e = new Error(j.message || ('GitHub error ' + r.status)); e.status = r.status; throw e; }
+  return r.status === 204 ? {} : r.json();
+}
+async function ghGet(file) {
+  const j = await gh('contents/' + file.split('/').map(encodeURIComponent).join('/'));
+  if (!j) return null;
+  let text;
+  if (j.content) text = b64d(j.content);
+  else { const blob = await gh('git/blobs/' + j.sha); text = b64d(blob.content); }
+  return {sha: j.sha, text};
+}
+async function ghPut(file, text, sha, message, keepalive) {
+  const j = await gh('contents/' + file, {method:'PUT', keepalive, body: Object.assign({message, content: b64e(text)}, sha ? {sha} : {})});
+  return j.content.sha;
+}
+async function ghDelete(file, sha, message) { return gh('contents/' + file, {method:'DELETE', body:{message, sha}}); }
+
+/* ---------- Local store ---------- */
+const saveIndex = () => LS.set('index', INDEX);
+const loadLocal = id => LS.get('a.' + id, null);
+function summary(a) {
+  const c = compute(a);
+  return {client: a.client, updatedAt: a.updatedAt, status: a.status, progress: c.progress, tier: c.tier, rating: c.overall.rating};
+}
+function storeLocal(a, dirty) {
+  LS.set('a.' + a.id, a);
+  const prev = INDEX[a.id] || {};
+  INDEX[a.id] = Object.assign({}, prev, summary(a), {file: 'assessments/' + a.id + '.json', dirty: dirty ?? prev.dirty ?? true});
+  saveIndex();
+}
+function touch() {
+  if (!A) return;
+  A.updatedAt = new Date().toISOString();
+  storeLocal(A, true);
+  setSaveState();
+  if (CONN && CONN.token) { clearTimeout(pushTimer); pushTimer = setTimeout(() => push(A.id), 15000); }
+}
+
+/* ---------- Sync ---------- */
+async function push(id, keepalive) {
+  if (!CONN || !CONN.token) return;
+  const a = loadLocal(id), ix = INDEX[id];
+  if (!a || !ix || !ix.dirty) return;
+  syncing = true; setSaveState();
+  try {
+    const text = JSON.stringify(a, null, 1);
+    const sha = await ghPut(ix.file, text, ix.sha, `${a.client}: update ${a.updatedAt.slice(0,16).replace('T',' ')}`, keepalive);
+    if ((loadLocal(id) || {}).updatedAt === a.updatedAt) INDEX[id].dirty = false;
+    INDEX[id].sha = sha; INDEX[id].syncedAt = new Date().toISOString(); saveIndex(); lastErr = '';
+  } catch (e) {
+    lastErr = (e.status === 409 || e.status === 422) ? 'GitHub has a newer copy. Open the list and sync to resolve.' : e.message;
+    if (e.status === 409 || e.status === 422) INDEX[id].conflict = true, saveIndex();
+  }
+  syncing = false; setSaveState();
+}
+async function pullAll() {
+  if (!CONN || !CONN.token) return 'Not connected';
+  const list = await gh('contents/assessments') || [];
+  const remote = {};
+  for (const f of list) if (f.type === 'file' && f.name.endsWith('.json')) remote[f.name.slice(0, -5)] = f.sha;
+  for (const [id, sha] of Object.entries(remote)) {
+    const ix = INDEX[id];
+    if (ix && ix.sha === sha) continue;
+    if (ix && ix.dirty) {
+      const keep = confirm(`"${ix.client}" was changed on this device and on GitHub.\n\nOK = keep this device's version (it replaces the GitHub copy).\nCancel = use the GitHub version (this device's changes are discarded).`);
+      if (keep) { ix.sha = sha; ix.conflict = false; saveIndex(); await push(id); continue; }
+    }
+    const got = await ghGet('assessments/' + id + '.json');
+    if (!got) continue;
+    const a = JSON.parse(got.text);
+    LS.set('a.' + id, a);
+    INDEX[id] = Object.assign({}, summary(a), {file: 'assessments/' + id + '.json', sha: got.sha, dirty: false, syncedAt: new Date().toISOString()});
+  }
+  for (const [id, ix] of Object.entries(INDEX)) {
+    if (!remote[id] && ix.sha && !ix.dirty) { ix.removedRemotely = true; }
+  }
+  saveIndex();
+  for (const id of Object.keys(INDEX)) if (INDEX[id].dirty) await push(id);
+  return '';
+}
+async function loadRulesRemote() {
+  const got = await ghGet('rules/rules.json');
+  if (!got) throw new Error('rules/rules.json was not found in the data repo.');
+  const r = JSON.parse(got.text);
+  if (!r.checklist || !r.fixes) throw new Error('rules.json is missing the checklist or fixes.');
+  RULES = r; LS.set('rules', r);
+}
+
+/* ---------- Scoring (mirrors the workbook) ---------- */
+function tierOf(a) {
+  const n = parseInt(String((a.intake || {}).r4 || '').replace(/[^0-9]/g, ''), 10);
+  return isNaN(n) ? '' : n <= 10 ? 'Small' : n <= 50 ? 'Medium' : 'Larger';
+}
+function compute(a) {
+  const tier = tierOf(a);
+  const rows = RULES.checklist.map(c => {
+    const v = (a.checks || {})[c.id] || {};
+    const inScope = !tier ? null : (c.appliesTo === 'All sizes' || tier !== 'Small');
+    const open = inScope && (v.rating === 'Partial' || v.rating === 'Not met');
+    const score = open ? WPTS[c.weight] * (v.rating === 'Not met' ? 2 : 1) : 0;
+    return {c, v, inScope, score};
+  });
+  const areas = AREAS.map(name => {
+    const rs = rows.filter(r => r.c.area === name && r.inScope);
+    const cnt = k => rs.filter(r => r.v.rating === k).length;
+    const met = cnt('Met'), part = cnt('Partial'), nm = cnt('Not met'), na = cnt('N/A');
+    const unrated = rs.length - met - part - nm - na;
+    const crit = rs.filter(r => r.v.rating === 'Not met' && r.c.weight === 'Critical').length;
+    const scored = met + part + nm;
+    const score = scored ? (2*met + part) / (2*scored) : null;
+    const rating = score == null ? '' : (crit > 0 || score < .5) ? 'Red' : score < .8 ? 'Yellow' : 'Green';
+    const open = rs.filter(r => r.score > 0).sort((x, y) => y.score - x.score);
+    const top = open[0] ? open[0].c.gap : '', second = open[1] ? open[1].c.gap : '';
+    const critRow = rs.find(r => r.v.rating === 'Not met' && r.c.weight === 'Critical');
+    const critGap = critRow ? critRow.c.gap : '';
+    let sentence = '';
+    if (rating && scored) {
+      if (rating === 'Green') sentence = top ? `${met} of ${scored} checks met. Remaining gap: ${top}` : `All ${scored} checks met.`;
+      else if (rating === 'Yellow') sentence = `${met} of ${scored} checks met. Biggest gaps: ${top}${second ? ' ' + second : ''}`;
+      else sentence = critGap ? `Red because: ${critGap} ${met} of ${scored} checks met.` : `Only ${met} of ${scored} checks met. Biggest gaps: ${top}${second ? ' ' + second : ''}`;
+    }
+    return {name, met, part, nm, na, unrated, crit, scored, score, rating, sentence, rows: rs};
+  });
+  const sum = k => areas.reduce((s, x) => s + x[k], 0);
+  const oMet = sum('met'), oPart = sum('part'), oScored = sum('scored'), oCrit = sum('crit');
+  const oScore = oScored ? (2*oMet + oPart) / (2*oScored) : null;
+  const overall = {met: oMet, part: oPart, nm: sum('nm'), na: sum('na'), scored: oScored, crit: oCrit, score: oScore,
+    rating: oScore == null ? '' : (oCrit > 0 || oScore < .5) ? 'Red' : oScore < .8 ? 'Yellow' : 'Green'};
+  // Fix ranking
+  let fx = RULES.fixes.map(f => {
+    const open = rows.filter(r => r.c.fixId === f.id && r.score > 0);
+    if (!open.length) return null;
+    const fs = Math.max(...open.map(r => r.score)), tot = open.reduce((s, r) => s + r.score, 0);
+    const key = fs*1e7 + tot*1e4 + (3 - (EFF.indexOf(f.effort) + 1))*100 + (6 - (LOSS.indexOf(f.lossType) + 1))*10 - parseInt(f.id.slice(1), 10)/100;
+    return {f, open, fs, tot, key};
+  }).filter(Boolean);
+  fx.forEach(x => x.first = fx.filter(y => y.key > x.key).length + 1);
+  fx.forEach(x => {
+    const dep = x.f.dependsOn && fx.find(y => y.f.id === x.f.dependsOn);
+    x.pos = dep && x.first < dep.first ? dep.first + .5 : x.first;
+  });
+  fx.forEach(x => x.rank = fx.filter(y => y.pos < x.pos).length + 1);
+  fx.sort((x, y) => x.rank - y.rank);
+  fx.forEach(x => {
+    x.effort = tier === 'Larger' ? (x.f.effort === 'S' ? 'M' : 'L') : x.f.effort;
+    x.target = x.rank <= 3 ? '30 days' : x.rank <= 7 ? '60 days' : x.rank <= 10 ? '90 days' : 'Next 6 months';
+    x.detail = x.open.concat(rows.filter(r => r.c.fixId === x.f.id && r.score === 0)).map(r => (r.v.detail || '').trim()).filter(Boolean).join('; ');
+  });
+  // Completeness check (Scorecard D1:E9)
+  const ins = rows.filter(r => r.inScope);
+  const intakeBlank = RULES.intake.filter(f => !String((a.intake || {})[f.key] || '').trim()).length + RULES.documents.filter(d => !(a.docs || {})[d.key]).length;
+  const comp = [
+    ['Rows without a rating', ins.filter(r => !r.v.rating).length],
+    ['Rows without evidence status', ins.filter(r => !r.v.evStatus).length],
+    ['Rows without evidence', ins.filter(r => !String(r.v.evidence || '').trim()).length],
+    ['Open checks without a Fix ID', rows.filter(r => r.score > 0 && !r.c.fixId).length],
+    ['Met without required verification', ins.filter(r => r.v.rating === 'Met' && (r.c.method === 'Tech check' || r.c.method === 'Document') && r.v.evStatus !== 'Verified').length],
+    ['N/A used where not allowed', ins.filter(r => r.v.rating === 'N/A' && !RULES.naAllowed.includes(r.c.id)).length],
+    ['Out-of-scope rows that were rated', rows.filter(r => r.inScope === false && r.v.rating).length],
+    ['Intake answers or document statuses missing', intakeBlank]
+  ];
+  const working = rows.filter(r => r.inScope && r.v.rating === 'Met' && (r.c.weight === 'Critical' || r.c.weight === 'High')).map(r => r.c.check);
+  const cantVerify = rows.filter(r => r.inScope && (r.v.rating === 'Partial' || r.v.rating === 'Not met') && (r.v.evStatus === 'Told only' || r.v.evStatus === 'Not collected'));
+  const rated = ins.filter(r => r.v.rating).length;
+  return {tier, rows, areas, overall, fixes: fx, comp, compOk: tier && comp.every(x => x[1] === 0), working, cantVerify,
+    progress: ins.length ? rated / ins.length : 0, rated, inScopeCount: ins.length};
+}
+
+/* ---------- Shell ---------- */
+function setConn() {
+  const el = $('#conn');
+  if (CONN && CONN.token) { el.className = 'conn ok'; el.textContent = `GitHub: ${CONN.owner}/${CONN.repo}`; }
+  else { el.className = 'conn off'; el.textContent = 'This device only (not connected)'; }
+}
+function setSaveState() {
+  const el = $('#saveState'); if (!el || !A) return;
+  const ix = INDEX[A.id] || {};
+  let t = 'Saved on this device ' + fmtTime(A.updatedAt) + '. ';
+  if (!CONN || !CONN.token) t += 'Not connected to GitHub: use Save to file for a backup.';
+  else if (syncing) t += 'Syncing to GitHub…';
+  else if (lastErr) t += 'GitHub sync failed: ' + lastErr;
+  else if (ix.dirty) t += 'Will sync to GitHub shortly.';
+  else t += 'Synced to GitHub ' + fmtTime(ix.syncedAt) + '.';
+  el.textContent = t;
+}
+function route() {
+  const h = location.hash.slice(1);
+  if (!RULES) return renderNoRules();
+  if (h.startsWith('a/')) {
+    const [, id, t] = h.split('/');
+    const a = loadLocal(id);
+    if (!a) { location.hash = ''; return; }
+    if (!A || A.id !== id) { A = a; }
+    tab = t || tab || 'intake';
+    return renderAssessment();
+  }
+  A = null;
+  renderList();
+}
+addEventListener('hashchange', route);
+addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && A && INDEX[A.id] && INDEX[A.id].dirty) { clearTimeout(pushTimer); const s = JSON.stringify(loadLocal(A.id)); push(A.id, s.length < 60000); } });
+
+function renderNoRules() {
+  $('#app').innerHTML = `<div class="card"><h1>Welcome</h1>
+  <p>The portal needs the checklist rules before you can start. Connect to your private data repo, or open the rules file if you're working offline.</p>
+  <div class="row"><button class="b" id="goConn">Connect to GitHub</button></div></div>`;
+  $('#goConn').onclick = () => $('#settings').showModal();
+}
+
+/* ---------- List ---------- */
+function renderList() {
+  for (const id of Object.keys(INDEX)) { const a = loadLocal(id); if (a) Object.assign(INDEX[id], summary(a)); }
+  saveIndex();
+  const ids = Object.keys(INDEX).sort((x, y) => (INDEX[y].updatedAt || '').localeCompare(INDEX[x].updatedAt || ''));
+  const conn = CONN && CONN.token;
+  $('#app').innerHTML = `
+  <div class="ahead"><h1>My assessments</h1><span class="muted">Rules: ${esc(RULES.version)}</span></div>
+  <div class="card">
+    <form id="newForm" class="row" autocomplete="off">
+      <label style="flex:1 1 260px;margin:0">New assessment: client name<input name="client" required placeholder="e.g. Maple Street Dental"></label>
+      <button class="b" style="align-self:end">Start</button>
+    </form>
+    <div class="row">
+      <label class="b ghost small file">Load file<input type="file" id="loadFile" accept=".json,application/json" hidden></label>
+      ${conn ? '<button class="b ghost small" id="syncBtn">Sync with GitHub</button>' : ''}
+      <span class="muted" id="listMsg" role="status"></span>
+    </div>
+  </div>
+  ${ids.length ? `<div class="scroll"><table class="list"><thead><tr><th>Client</th><th>Size</th><th>Progress</th><th>Rating</th><th>Status</th><th>Last change</th><th></th></tr></thead><tbody>
+  ${ids.map(id => { const x = INDEX[id]; return `<tr>
+    <td><a href="#a/${esc(id)}/intake"><b>${esc(x.client)}</b></a>${x.removedRemotely ? '<br><small class="nz">Deleted on GitHub</small>' : ''}${x.conflict ? '<br><small class="nz">Sync conflict</small>' : ''}</td>
+    <td>${esc(x.tier || '–')}</td>
+    <td><div class="prog"><i style="width:${Math.round((x.progress || 0)*100)}%"></i></div><small>${pct(x.progress || 0)} rated</small></td>
+    <td>${x.rating ? `<span class="pill ${x.rating}">${x.rating}</span>` : '–'}</td>
+    <td>${x.status === 'Final' ? '<span class="pill final">Final</span>' : 'In progress'}</td>
+    <td>${esc(fmtTime(x.updatedAt))}<br><small class="muted">${x.dirty ? (conn ? 'Not yet synced' : 'This device only') : 'Synced'}</small></td>
+    <td><div class="actions"><a class="b small" href="#a/${esc(id)}/intake">Open</a><button class="b ghost small" data-file="${esc(id)}">Save to file</button><button class="b ghost small" data-del="${esc(id)}">Delete</button></div></td>
+  </tr>`; }).join('')}</tbody></table></div>` : '<p class="muted">No assessments yet. Start one above.</p>'}
+  <p class="muted" style="margin-top:20px">Work is saved on this device as you type${conn ? ' and synced to the private GitHub repo a few seconds later' : ''}. Use Save to file for a copy you can keep in OneDrive and open anywhere with Load file.</p>`;
+  $('#newForm').onsubmit = e => { e.preventDefault(); const c = e.target.client.value.trim(); if (c) newAssessment(c); };
+  $('#loadFile').onchange = e => loadFile(e.target.files[0]);
+  if ($('#syncBtn')) $('#syncBtn').onclick = async () => { $('#listMsg').textContent = 'Syncing…'; try { await pullAll(); renderList(); $('#listMsg').textContent = 'Up to date with GitHub.'; } catch (err) { $('#listMsg').textContent = 'Sync failed: ' + err.message; } };
+  document.querySelectorAll('[data-file]').forEach(b => b.onclick = () => saveFile(loadLocal(b.dataset.file)));
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.del, x = INDEX[id];
+    if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Tap again to delete'; return; }
+    if (!confirm(`Delete "${x.client}" from this device${conn && x.sha ? ' and from the GitHub repo' : ''}?\n\nIf it was on GitHub, it can still be recovered from the repo's history.`)) { b.dataset.arm = ''; b.textContent = 'Delete'; return; }
+    try { if (conn && x.sha && !x.removedRemotely) await ghDelete(x.file, x.sha, `${x.client}: delete assessment`); }
+    catch (err) { alert('GitHub delete failed: ' + err.message); return; }
+    LS.del('a.' + id); delete INDEX[id]; saveIndex(); renderList();
+  });
+}
+function newAssessment(client) {
+  const slug = client.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'client';
+  const id = `${slug}-${today().replace(/-/g, '')}-${Math.random().toString(36).slice(2, 6)}`;
+  const a = {schema: 1, id, client, status: 'In progress', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    rulesVersion: RULES.version, intake: {r3: client, r20: 'Brian Collentine'}, docs: {}, checks: {}};
+  storeLocal(a, true);
+  if (CONN && CONN.token) push(id);
+  location.hash = `a/${id}/intake`;
+}
+function saveFile(a) {
+  const blob = new Blob([JSON.stringify(a, null, 1)], {type: 'application/json'});
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `${a.client.replace(/[\\/:*?"<>|]+/g, '')} Checkup ${today()}.json`;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+}
+async function loadFile(f) {
+  if (!f) return;
+  try {
+    const a = JSON.parse(await f.text());
+    if (!a || a.schema !== 1 || !a.id || !a.checks) throw new Error('This is not a Checkup assessment file.');
+    const cur = loadLocal(a.id);
+    if (cur && !confirm(`"${a.client}" is already on this device (last change ${fmtTime(cur.updatedAt)}).\nThe file was last changed ${fmtTime(a.updatedAt)}.\n\nReplace this device's copy with the file?`)) return;
+    storeLocal(a, true);
+    if (CONN && CONN.token) push(a.id);
+    location.hash = `a/${a.id}/intake`;
+  } catch (e) { alert('Could not open that file: ' + e.message); }
+}
+
+/* ---------- Assessment ---------- */
+function renderAssessment() {
+  const c = compute(A);
+  const sess = s => { const rs = c.rows.filter(r => r.c.session === s && r.inScope !== false); return `${rs.filter(r => r.v.rating).length}/${rs.length}`; };
+  const tabs = [['intake', 'Intake'], ...SESSIONS.map((s, i) => ['s' + (i + 1), s.replace(/^\d /, (i + 1) + '. '), sess(s)]), ['score', 'Scorecard'], ['report', 'Report']];
+  const frozen = A.status === 'Final';
+  $('#app').innerHTML = `
+  <div class="ahead noprint">
+    <div><a href="#" class="muted">← My assessments</a><h1>${esc(A.client)} ${frozen ? '<span class="pill final">Final</span>' : ''}</h1>
+    <span class="muted">${c.tier ? c.tier + ' tier' : 'Enter the staff count on Intake to set the size tier'} · ${c.rated} of ${c.inScopeCount || '–'} in-scope checks rated</span></div>
+    <div class="row" style="margin:0">
+      <button class="b ghost small" id="fileBtn">Save to file</button>
+      <button class="b ghost small" id="xlsBtn">Export to Excel</button>
+      ${CONN && CONN.token ? '<button class="b ghost small" id="pushBtn">Sync now</button>' : ''}
+    </div>
+  </div>
+  <p class="save noprint" id="saveState"></p>
+  <nav class="tabs noprint" role="tablist">${tabs.map(([k, l, n]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${esc(l)}${n ? `<small>${n}</small>` : ''}</button>`).join('')}</nav>
+  <div id="pane" class="${tab === 'report' ? 'printable' : ''}"></div>`;
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { location.hash = `a/${A.id}/${b.dataset.tab}`; });
+  $('#fileBtn').onclick = () => saveFile(A);
+  $('#xlsBtn').onclick = exportExcel;
+  if ($('#pushBtn')) $('#pushBtn').onclick = () => { clearTimeout(pushTimer); INDEX[A.id].dirty = true; push(A.id); };
+  setSaveState();
+  const pane = $('#pane');
+  if (tab === 'intake') renderIntake(pane, c, frozen);
+  else if (tab === 'score') renderScore(pane, c);
+  else if (tab === 'report') renderReport(pane, c);
+  else renderSession(pane, c, SESSIONS[+tab.slice(1) - 1], frozen);
+  document.getElementById('app').firstElementChild && window.scrollTo({top: 0});
+}
+
+function renderIntake(pane, c, frozen) {
+  pane.innerHTML = `<fieldset ${frozen ? 'disabled' : ''}>
+  <div class="card"><h2>Client intake</h2><p class="muted">Fill every answer before the first interview. Write "None" rather than leaving a blank. Enter the staff count first: it sets the size tier and which checks are in scope.</p>
+  ${RULES.intake.map(f => `<label>${esc(f.label)} <small class="muted" style="font-weight:400">${esc(f.why)}</small>
+    ${f.key === 'r4' ? `<input data-in="${f.key}" inputmode="numeric" value="${esc(A.intake[f.key])}">` : `<input data-in="${f.key}" value="${esc(A.intake[f.key])}">`}</label>`).join('')}
+  <p id="tierNote" class="note">${c.tier ? `Size tier: <b>${c.tier}</b> (Small 1 to 10, Medium 11 to 50, Larger 51+).${c.tier === 'Small' ? ' GV-05, GV-06, PR-15, RS-05 and RC-05 are not assessed.' : ''}` : 'Size tier appears once the staff count is entered.'}</p>
+  </div>
+  <div class="card"><h2>Document request</h2><p class="muted">Send with the intake form; mark each one before the interview.</p>
+  <div class="scroll"><table><thead><tr><th>Document</th><th>Used for</th><th>Status</th></tr></thead><tbody>
+  ${RULES.documents.map(d => `<tr><td>${esc(d.doc)}</td><td>${esc(d.usedFor)}</td><td><select data-doc="${d.key}"><option value=""></option>${RULES.docStatuses.map(s => `<option ${A.docs[d.key] === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></td></tr>`).join('')}
+  </tbody></table></div></div></fieldset>`;
+  pane.addEventListener('input', e => {
+    const k = e.target.dataset.in;
+    if (k) { A.intake[k] = e.target.value; if (k === 'r3' && e.target.value.trim()) A.client = e.target.value.trim(); touch(); if (k === 'r4') { const t = tierOf(A); $('#tierNote').innerHTML = t ? `Size tier: <b>${t}</b>. Reopen a session tab to see which checks are in scope.` : 'Size tier appears once the staff count is entered.'; } }
+  });
+  pane.addEventListener('change', e => { const k = e.target.dataset.doc; if (k) { A.docs[k] = e.target.value; touch(); } });
+}
+
+function sizeRuleHits(rule, tier) { return tier && rule && !/^Same at every size/i.test(rule) && new RegExp('\\b' + tier + '\\b', 'i').test(rule); }
+function techFor(id) { return RULES.techChecks.filter(t => t.items.split(/,\s*/).includes(id)); }
+function docsFor(id) { return RULES.documents.filter(d => d.usedFor.split(/,\s*/).includes(id)); }
+
+function checkCard(r, tier, frozen) {
+  const {c, v} = r;
+  const cls = r.inScope === false ? 'oos' : (v.rating || '').replace(/[ /]/g, '');
+  const opts = ['Met', 'Partial', 'Not met'].concat(RULES.naAllowed.includes(c.id) ? ['N/A'] : []);
+  const noPartial = /no partial/i.test(c.partialIf);
+  const warns = [];
+  if (r.inScope && v.rating === 'Met' && (c.method === 'Tech check' || c.method === 'Document') && v.evStatus !== 'Verified') warns.push(`${c.method} rows can be Met only with Evidence status Verified.`);
+  if (r.inScope === false && v.rating) warns.push('Out of scope for this size tier but rated. Clear the rating.');
+  if (r.inScope && v.rating === 'Partial' && noPartial) warns.push('This item has no Partial. Rate Met or Not met.');
+  const docs = docsFor(c.id).map(d => `${d.doc}: <b>${esc(A.docs[d.key] || 'status not set')}</b>`);
+  const tools = techFor(c.id);
+  const hit = sizeRuleHits(c.sizeRule, tier);
+  const open = !v.rating;
+  return `<article class="chk ${cls}" id="c-${c.id}">
+  <header><b>${c.id}</b><span class="t">${esc(c.check)}</span>
+    <span class="pill ${c.weight}">${c.weight}</span><span class="pill">${esc(c.method)}</span>${r.score ? `<span class="pill">Score ${r.score}</span>` : ''}</header>
+  ${r.inScope === false ? `<p class="muted">Not assessed for ${tier} businesses.</p>` : ''}
+  ${r.inScope === null ? '<p class="note">Enter the staff count on Intake to confirm this check is in scope.</p>' : ''}
+  <details class="more" ${open && r.inScope !== false ? 'open' : ''}><summary>Steps and rating rules</summary>
+    <div class="steps"><b>Steps (do exactly this)</b>${esc(c.steps)}</div>
+    <div class="rules"><div class="m"><b>Met if (all must be true)</b>${esc(c.metIf)}</div><div class="p"><b>Partial if</b>${esc(c.partialIf)}</div><div class="n"><b>Not met if</b>${esc(c.notMetIf)}</div></div>
+    <p class="sizerule ${hit ? 'hit' : ''}"><b>Size rule:</b> ${esc(c.sizeRule)}${hit ? ` <b>(applies: ${tier})</b>` : ''}</p>
+    <p class="sizerule"><b>Evidence to capture:</b> ${esc(c.evidenceToCapture)}</p>
+    ${docs.length ? `<p class="sizerule"><b>Documents:</b> ${docs.join(' · ')}</p>` : ''}
+    ${tools.length ? `<p class="sizerule"><b>Tools:</b> ${tools.map(t => t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.tool)}</a>` : esc(t.tool)).join(' · ')}</p>` : ''}
+  </details>
+  ${r.inScope === false && !v.rating ? '' : `<fieldset ${frozen ? 'disabled' : ''}>
+  <div class="rate" role="group" aria-label="Rating for ${c.id}">${opts.map(o => `<button type="button" data-rate="${c.id}" data-v="${o}" aria-pressed="${v.rating === o}" ${o === 'Partial' && noPartial ? 'disabled title="No partial for this item"' : ''}>${o}</button>`).join('')}
+    ${v.rating ? `<button type="button" data-rate="${c.id}" data-v="" class="clear" style="border-style:dashed">Clear</button>` : ''}</div>
+  <div class="fill"><label>Evidence status<select data-f="${c.id}|evStatus"><option value=""></option>${EV.map(s => `<option ${v.evStatus === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+    <label>Evidence (facts only)<textarea data-f="${c.id}|evidence" rows="2">${esc(v.evidence)}</textarea></label></div>
+  <div class="fill2"><label>Client-specific detail (goes in the report)<input data-f="${c.id}|detail" value="${esc(v.detail)}" placeholder="e.g. Turn on MFA in QuickBooks Online"></label>
+    <label>Assessor notes (never in the report)<input data-f="${c.id}|notes" value="${esc(v.notes)}"></label></div>
+  </fieldset>`}
+  <div class="w">${warns.map(w => `<p class="warn">${esc(w)}</p>`).join('')}</div>
+  </article>`;
+}
+function renderSession(pane, c, session, frozen) {
+  const rs = c.rows.filter(r => r.c.session === session);
+  let html = `<div class="card"><h2>${esc(session.replace(/^\d /, ''))}</h2><p class="muted">${sessionHint(session)}</p></div>`;
+  let area = '';
+  for (const r of rs) {
+    if (r.c.area !== area) { area = r.c.area; html += `<h3 class="area-h">${esc(area)}</h3>`; }
+    html += checkCard(r, c.tier, frozen);
+  }
+  html += `<div class="row"><button class="b ghost" id="nextTab">Next section →</button></div>`;
+  pane.innerHTML = html;
+  $('#nextTab').onclick = () => { const i = SESSIONS.indexOf(session); location.hash = `a/${A.id}/${i < 4 ? 's' + (i + 2) : 'score'}`; };
+  pane.addEventListener('click', e => {
+    const b = e.target.closest('[data-rate]'); if (!b || b.disabled) return;
+    const id = b.dataset.rate; A.checks[id] = A.checks[id] || {}; A.checks[id].rating = b.dataset.v || '';
+    if (!A.checks[id].rating) delete A.checks[id].rating;
+    touch(); refreshCard(id);
+  });
+  const onField = e => {
+    const k = e.target.dataset.f; if (!k) return;
+    const [id, f] = k.split('|'); A.checks[id] = A.checks[id] || {}; A.checks[id][f] = e.target.value; touch();
+    if (f === 'evStatus') refreshCard(id);
+  };
+  pane.addEventListener('input', onField);
+  pane.addEventListener('change', e => { if (e.target.tagName === 'SELECT') onField(e); });
+}
+function refreshCard(id) {
+  const c = compute(A), r = c.rows.find(x => x.c.id === id), el = document.getElementById('c-' + id);
+  if (!el) return;
+  const wasOpen = el.querySelector('details').open;
+  el.outerHTML = checkCard(r, c.tier, A.status === 'Final');
+  document.getElementById('c-' + id).querySelector('details').open = wasOpen && !r.v.rating;
+  const s = r.c.session, rs = c.rows.filter(x => x.c.session === s && x.inScope !== false);
+  const tb = document.querySelector(`[data-tab="s${SESSIONS.indexOf(s) + 1}"] small`); if (tb) tb.textContent = `${rs.filter(x => x.v.rating).length}/${rs.length}`;
+}
+function sessionHint(s) {
+  return {
+    '1 Pre-work': 'No client time. Public checks using the domain and website from Intake. Tech check rows can be Met only when Verified (screenshot).',
+    '2 Documents': 'No client time. Rate from the documents received. If a document was Not received, write "Ask in Session 3" in Assessor notes and leave the row unrated until then.',
+    '3 Owner interview': 'About 60 minutes. Collect any missing documents first and finish open Session 2 rows. Read each Steps question word for word and rate each row before moving on.',
+    '4 Finance interview': 'About 15 minutes with the person who pays the bills (Intake: person who pays bills).',
+    '5 Screen share': 'About 45 minutes with the platform admin. The client drives; you say where to click. Take a screenshot for every row, named by row ID.'
+  }[s] + ' If the client doesn\'t know, rate Not met with Evidence "Client unable to answer". Never round up.';
+}
+
+/* ---------- Scorecard ---------- */
+function renderScore(pane, c) {
+  pane.innerHTML = `
+  <div class="kpis"><div><small>Overall rating</small><b>${c.overall.rating ? `<span class="pill ${c.overall.rating}" style="font-size:18px">${c.overall.rating}</span>` : '–'}</b></div>
+  <div><small>Overall score</small><b>${pct(c.overall.score) || '–'}</b></div><div><small>Size tier</small><b>${c.tier || '–'}</b></div>
+  <div><small>Critical items not met</small><b>${c.overall.crit}</b></div><div><small>Rated</small><b>${c.rated}/${c.inScopeCount || '–'}</b></div></div>
+  <div class="card"><h2>Completeness check (all must be 0 before you leave)</h2>
+  ${!c.tier ? '<p class="warn">Enter the staff count on Intake first. Until then no check is in scope.</p>' : ''}
+  <table>${c.comp.map(([l, n]) => `<tr><td>${esc(l)}</td><td class="${n ? 'nz' : 'zero'}">${n}</td></tr>`).join('')}</table>
+  ${c.comp[0][1] || c.comp[1][1] || c.comp[2][1] ? `<details class="more"><summary>Show the rows to finish</summary><ul>${c.rows.filter(r => r.inScope && (!r.v.rating || !r.v.evStatus || !String(r.v.evidence || '').trim())).map(r => `<li><a href="#a/${A.id}/s${SESSIONS.indexOf(r.c.session) + 1}" data-jump="${r.c.id}">${r.c.id}</a> ${esc(r.c.check)}: missing ${[!r.v.rating && 'rating', !r.v.evStatus && 'evidence status', !String(r.v.evidence || '').trim() && 'evidence'].filter(Boolean).join(', ')}</li>`).join('')}</ul></details>` : ''}
+  </div>
+  <div class="card"><h2>Score by area</h2><div class="scroll"><table><thead><tr><th>Area</th><th>Rating</th><th>Score</th><th>Met</th><th>Partial</th><th>Not met</th><th>N/A</th><th>Not rated yet</th><th>Critical not met</th></tr></thead><tbody>
+  ${c.areas.map(x => `<tr><td>${x.name}</td><td>${x.rating ? `<span class="pill ${x.rating}">${x.rating}</span>` : ''}</td><td>${pct(x.score)}</td><td>${x.met}</td><td>${x.part}</td><td>${x.nm}</td><td>${x.na}</td><td>${x.unrated}</td><td>${x.crit}</td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="muted">Met = 2 points, Partial = 1, Not met = 0. N/A and unrated items don't count. Green: 80%+ and no Critical Not met. Yellow: 50 to 79% and no Critical Not met. Red: under 50% or any Critical Not met.</p></div>
+  <div class="card"><h2>Before you leave</h2><ol>
+  <li>Every line of the Completeness check is 0.</li>
+  <li>Couldn't verify: ask about each item below. If they can show you now, set Evidence status to Verified and re-rate.<br>${c.cantVerify.length ? c.cantVerify.map(r => `<a href="#a/${A.id}/s${SESSIONS.indexOf(r.c.session) + 1}" data-jump="${r.c.id}">${esc(r.c.check)}</a>`).join('; ') : '<span class="muted">Nothing to verify.</span>'}</li>
+  <li>For every Partial or Not met, capture any name, product or number the report needs in Client-specific detail. No callbacks.</li></ol></div>`;
+  pane.addEventListener('click', e => { const j = e.target.closest('[data-jump]'); if (j) setTimeout(() => { const el = document.getElementById('c-' + j.dataset.jump); if (el) el.scrollIntoView({block: 'center'}); }, 60); });
+}
+
+/* ---------- Report ---------- */
+function reportHTML(c) {
+  const I = k => esc(A.intake[k] || '');
+  const client = esc(A.client);
+  const top3 = c.fixes.slice(0, 3), top10 = c.fixes.slice(0, 10), rest = c.fixes.slice(10);
+  const closedTop3 = top3.reduce((s, x) => s + x.open.length, 0);
+  const critClosed = top3.reduce((s, x) => s + x.open.filter(r => r.c.weight === 'Critical').length, 0);
+  const critOpen = c.rows.filter(r => r.score > 0 && r.c.weight === 'Critical').length;
+  const n = k => c.areas.filter(a => a.rating === k).length;
+  const ruleText = r => r.v.rating === 'Met' ? r.c.metIf : r.v.rating === 'Partial' ? r.c.partialIf : r.c.notMetIf;
+  const fixTitle = id => (RULES.fixes.find(f => f.id === id) || {}).title || '';
+  const finding = r => `<div class="finding"><p><span class="lbl">Finding:</span> ${esc(r.c.gap)}</p>
+    <p><span class="lbl">What we saw:</span> ${esc(r.v.evidence)} <span class="muted">(${esc(r.v.evStatus)})</span></p>
+    <p><span class="lbl">Why it matters:</span> ${esc(r.c.scenario)}</p>
+    <p><span class="lbl">Rating:</span> ${esc(r.v.rating)}, because: ${esc(ruleText(r))}</p>
+    ${r.score ? `<p><span class="lbl">Fixed by:</span> ${esc(fixTitle(r.c.fixId))}</p>` : ''}</div>`;
+  const ext = RULES.externalView.map(id => c.rows.find(r => r.c.id === id)).filter(r => r && r.inScope && r.v.rating);
+  return `
+  <h1>AI-Era Cyber Risk Checkup: ${client}</h1>
+  <p>Report date ${I('r19') || today()} · Assessment ${I('r18')} · Prepared by ${I('r20')}</p>
+  <h2>Owner summary</h2>
+  <p class="overall">Overall rating: <span class="pill ${c.overall.rating}">${c.overall.rating}</span> (${pct(c.overall.score)})</p>
+  <p>${client} meets ${c.overall.met} of ${c.overall.scored} checks. ${n('Red')} of 7 areas are Red, ${n('Yellow')} are Yellow and ${n('Green')} are Green.${top3.length ? ` The ${top3.length === 3 ? 'three' : top3.length === 2 ? 'two' : 'one'} fix${top3.length > 1 ? 'es' : ''} below close${top3.length > 1 ? '' : 's'} ${closedTop3} gap${closedTop3 === 1 ? '' : 's'}, including ${critClosed} of your ${critOpen} most serious ones.` : ''}</p>
+  <table><thead><tr><th>Area</th><th>Rating</th><th>Finding</th></tr></thead><tbody>
+  ${c.areas.map(a => `<tr><td>${a.name}</td><td>${a.rating ? `<span class="pill ${a.rating}">${a.rating}</span>` : '–'}</td><td>${esc(a.sentence)}</td></tr>`).join('')}</tbody></table>
+  ${top3.length ? `<h3 style="margin-top:18px">Do these ${top3.length === 3 ? 'three' : top3.length} first (30 days)</h3><ol>${top3.map(x => `<li><b>${esc(x.f.title)}</b> – effort ${x.effort}, cost ${esc(x.f.cost)}, ${esc(x.f.who)}</li>`).join('')}</ol>` : ''}
+  ${c.working.length ? `<p><b>What's working:</b> ${esc(c.working.slice(0, 6).join('; '))}</p>` : ''}
+
+  <h2 class="pb">Top-10 fix list</h2>
+  <table><thead><tr><th>#</th><th>Fix</th><th>Closes</th><th>Effort</th><th>Cost</th><th>Who</th><th>Target</th></tr></thead><tbody>
+  ${top10.map(x => `<tr><td>${x.rank}</td><td>${esc(x.f.title)}</td><td>${esc(x.open.map(r => r.c.check).join(', '))}</td><td>${x.effort}</td><td>${esc(x.f.cost)}</td><td>${esc(x.f.who)}</td><td>${x.target}</td></tr>`).join('')}</tbody></table>
+  ${top10.map(x => `<div class="finding"><h3>${x.rank}. ${esc(x.f.title)}</h3><ol class="steps-list">${x.f.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>${x.detail ? `<p><span class="lbl">For ${client}:</span> ${esc(x.detail)}</p>` : ''}${x.rank <= 3 ? `<p><span class="lbl">Why it matters:</span> ${esc(x.open.map(r => r.c.scenario).join(' '))}</p>` : ''}</div>`).join('')}
+
+  <h2 class="pb">Posture report</h2>
+  <h3>1. About this assessment</h3>
+  <p>Assessment dates: ${I('r18')}. Interviewed: ${I('r17')}. The checkup covered ${c.inScopeCount} checks across seven areas, sized for a ${c.tier} business, using interviews, documents, public lookups and settings shown on screen.</p>
+  <h3>2. Your business at a glance</h3>
+  <table><tbody>
+  ${[['Staff', `${I('r4')} (${c.tier})`], ['Locations', I('r6')], ['Remote or hybrid staff', I('r7')], ['Email platform', I('r8')], ['Email domain(s)', I('r9')], ['Website', I('r10')], ['IT provider', I('r12')], ['Cyber insurer', I('r15')], ['Key business software', I('r16')]].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}
+  </tbody></table>
+  <h3>3. Findings by area</h3>
+  ${c.areas.map(a => {
+    const open = a.rows.filter(r => r.score > 0).sort((x, y) => y.score - x.score);
+    const met = a.rows.filter(r => r.v.rating === 'Met');
+    return `<h3 style="margin-top:18px">${a.name}: <span class="pill ${a.rating}">${a.rating || '–'}</span> (${pct(a.score)})</h3><p>${esc(a.sentence)}</p>
+      ${open.map(finding).join('')}
+      ${met.length ? `<p><span class="lbl">Met:</span> ${esc(met.map(r => r.c.check).join('; '))}</p>` : ''}`;
+  }).join('')}
+  <h3>4. External view</h3>
+  <p class="muted">What anyone on the internet can see about your domain, email and website.</p>
+  ${ext.map(r => `<p><b>${esc(r.c.check)}</b>: ${esc(r.v.rating)}. ${esc(r.v.evidence)}</p>`).join('')}
+  <h3>5. Items we couldn't verify</h3>
+  ${c.cantVerify.length ? `<p>These were rated from what we were told, or we could not collect proof. Showing proof can raise the rating.</p><ul>${c.cantVerify.map(r => `<li>${esc(r.c.check)} (${esc(r.v.evStatus)})</li>`).join('')}</ul>` : '<p>None. Every open item was verified.</p>'}
+  ${rest.length ? `<h3>6. Remaining fixes (next 6 months)</h3><table><thead><tr><th>#</th><th>Fix</th><th>Effort</th><th>Cost</th><th>Who</th></tr></thead><tbody>${rest.map(x => `<tr><td>${x.rank}</td><td>${esc(x.f.title)}</td><td>${x.effort}</td><td>${esc(x.f.cost)}</td><td>${esc(x.f.who)}</td></tr>`).join('')}</tbody></table>` : ''}
+  <h3>${rest.length ? 7 : 6}. Limits of this assessment</h3>
+  <p>${esc(RULES.limitsText.replace(/\{client\}/g, A.client))}</p>
+
+  <h2 class="pb">Appendix: full checklist</h2>
+  <table class="appendix"><thead><tr><th>ID</th><th>Check</th><th>Area</th><th>Weight</th><th>Rating</th><th>Evidence status</th><th>NIST CSF</th></tr></thead><tbody>
+  ${c.rows.filter(r => r.inScope).map(r => `<tr><td>${r.c.id}</td><td>${esc(r.c.check)}</td><td>${r.c.area}</td><td>${r.c.weight}</td><td>${esc(r.v.rating)}</td><td>${esc(r.v.evStatus)}</td><td>${r.c.nist}</td></tr>`).join('')}
+  </tbody></table>`;
+}
+function renderReport(pane, c) {
+  const frozen = A.status === 'Final';
+  pane.innerHTML = `
+  <div class="card qa noprint">
+    <h2>Report day</h2>
+    ${c.compOk ? '<p class="zero">Completeness check is all 0.</p>' : '<p class="warn">The Completeness check is not all 0 yet (see Scorecard). The report below is a preview.</p>'}
+    ${RULES.limitsDraft ? '<p class="note">The "Limits of this assessment" wording is a draft. Edit limitsText in rules/rules.json once you have settled it.</p>' : ''}
+    <div class="row">
+      ${frozen ? `<span>Frozen ${esc(fmtTime(A.frozenAt))}. No rating changes after this point.</span><button class="b ghost small" id="unfreeze">Reopen for changes</button>`
+        : `<button class="b" id="freeze" ${c.compOk ? '' : 'disabled'}>Mark final (freeze ratings)</button>`}
+      <button class="b ghost" id="printBtn">Print or save as PDF</button>
+    </div>
+    <details class="more"><summary>Quality check before sending (every item must be yes)</summary><ol>
+      <li>Overall and area ratings match the Scorecard.</li><li>Top 3 are ranks 1 to 3, in that order.</li><li>Top 10 targets follow the 30/60/90 rule.</li>
+      <li>Every fix title matches the library word for word.</li><li>No check IDs or NIST codes outside the appendix.</li><li>Every Red area names its reason.</li>
+      <li>Every open check has evidence and its evidence status.</li><li>The couldn't-verify list matches the evidence status column.</li>
+      <li>Client name, dates and interviewees are correct on every page.</li><li>The limits section is present and unchanged.</li></ol></details>
+  </div>
+  <div id="report">${c.overall.scored ? reportHTML(c) : '<p class="muted">Rate some checks to see the report.</p>'}</div>`;
+  $('#printBtn').onclick = () => { const t = document.title; document.title = `${A.client} Cyber Risk Checkup report ${today()}`; print(); document.title = t; };
+  if ($('#freeze')) $('#freeze').onclick = () => { A.status = 'Final'; A.frozenAt = new Date().toISOString(); touch(); renderAssessment(); };
+  if ($('#unfreeze')) $('#unfreeze').onclick = () => { if (confirm('Reopen this assessment for changes? Only do this if the report has not been sent.')) { A.status = 'In progress'; delete A.frozenAt; touch(); renderAssessment(); } };
+}
+
+/* ---------- Excel ---------- */
+async function exportExcel() {
+  const btn = $('#xlsBtn'); btn.disabled = true; btn.textContent = 'Preparing…';
+  try {
+    if (!window.XLSX) await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'; s.onload = ok; s.onerror = () => bad(new Error('Could not load the Excel library. Check your internet connection.')); document.head.appendChild(s); });
+    const c = compute(A), X = window.XLSX, wb = X.utils.book_new();
+    const add = (name, aoa, widths) => { const ws = X.utils.aoa_to_sheet(aoa); if (widths) ws['!cols'] = widths.map(w => ({wch: w})); X.utils.book_append_sheet(wb, ws, name); };
+    add('Intake', [['Field', 'Answer'], ...RULES.intake.map(f => [f.label, A.intake[f.key] || '']), [], ['Document', 'Used for', 'Status'], ...RULES.documents.map(d => [d.doc, d.usedFor, A.docs[d.key] || ''])], [60, 50, 16]);
+    add('Checklist', [['ID', 'Area', 'Check', 'Session', 'In scope', 'Rating', 'Evidence status', 'Evidence', 'Client-specific detail', 'Assessor notes', 'Weight', 'Method', 'Fix ID', 'Check score', 'Gap statement'],
+      ...c.rows.map(r => [r.c.id, r.c.area, r.c.check, r.c.session, r.inScope == null ? '' : r.inScope ? 'Yes' : 'No', r.v.rating || '', r.v.evStatus || '', r.v.evidence || '', r.v.detail || '', r.v.notes || '', r.c.weight, r.c.method, r.c.fixId, r.score, r.c.gap])], [7, 10, 40, 18, 8, 9, 13, 50, 30, 30, 9, 11, 6, 6, 50]);
+    add('Scorecard', [['Client', A.client], ['Size tier', c.tier], ['Overall rating', c.overall.rating], ['Overall score', c.overall.score == null ? '' : Math.round(c.overall.score * 1000) / 10 + '%'], ['Critical items not met', c.overall.crit], [],
+      ['Area', 'Rating', 'Score', 'Met', 'Partial', 'Not met', 'N/A', 'Not rated yet', 'Critical not met', 'Finding'], ...c.areas.map(a => [a.name, a.rating, a.score == null ? '' : Math.round(a.score * 1000) / 10 + '%', a.met, a.part, a.nm, a.na, a.unrated, a.crit, a.sentence]),
+      [], ['Completeness check', 'Count'], ...c.comp], [28, 10, 8, 6, 8, 8, 6, 12, 14, 80]);
+    add('Ranked fixes', [['Rank', 'Fix ID', 'Fix', 'Checks it closes', 'Effort', 'Cost', 'Who', 'Target', 'Client-specific detail'], ...c.fixes.map(x => [x.rank, x.f.id, x.f.title, x.open.map(r => r.c.check).join('; '), x.effort, x.f.cost, x.f.who, x.target, x.detail])], [6, 6, 60, 60, 7, 9, 18, 14, 40]);
+    X.writeFile(wb, `${A.client.replace(/[\\/:*?"<>|]+/g, '')} Checkup ${today()}.xlsx`);
+  } catch (e) { alert(e.message); }
+  btn.disabled = false; btn.textContent = 'Export to Excel';
+}
+
+/* ---------- Settings ---------- */
+function openSettings() {
+  const f = $('#connForm');
+  if (CONN) { f.owner.value = CONN.owner; f.repo.value = CONN.repo; }
+  f.token.value = ''; f.token.placeholder = CONN && CONN.token ? 'Saved. Paste a new token to replace it.' : 'github_pat_…';
+  $('#connMsg').textContent = '';
+  $('#settings').showModal();
+}
+$('#settingsBtn').onclick = openSettings;
+$('#connectBtn').onclick = async e => {
+  e.preventDefault();
+  const f = $('#connForm'), msg = $('#connMsg');
+  const token = f.token.value.trim() || (CONN && CONN.token);
+  if (!token) { msg.textContent = 'Paste a token first.'; return; }
+  const prev = CONN;
+  CONN = {owner: f.owner.value.trim(), repo: f.repo.value.trim(), token};
+  msg.textContent = 'Checking…';
+  try {
+    const repo = await gh('');
+    if (!repo) throw new Error('Repo not found, or the token cannot see it.');
+    if (!repo.private) throw new Error('That repo is public. Client data must only go in a private repo.');
+    if (repo.permissions && !repo.permissions.push) throw new Error('The token can read but not write. Give it Contents: Read and write.');
+    await loadRulesRemote();
+    LS.set('conn', CONN); setConn();
+    msg.textContent = 'Connected. Syncing assessments…';
+    await pullAll();
+    $('#settings').close(); route();
+  } catch (err) { CONN = prev; msg.textContent = 'Could not connect: ' + err.message; }
+};
+$('#disconnectBtn').onclick = () => {
+  if (!confirm('Sign out? The token is removed from this browser. Assessments stay on this device.')) return;
+  CONN = null; LS.del('conn'); setConn(); $('#settings').close(); route();
+};
+$('#rulesFile').onchange = async e => {
+  try { const r = JSON.parse(await e.target.files[0].text()); if (!r.checklist || !r.fixes) throw new Error('Not a rules file.'); RULES = r; LS.set('rules', r); $('#connMsg').textContent = 'Rules loaded: ' + r.version; route(); }
+  catch (err) { $('#connMsg').textContent = 'Could not open the rules file: ' + err.message; }
+};
+$('#dlRules').onclick = () => {
+  if (!RULES) { $('#connMsg').textContent = 'No rules loaded yet.'; return; }
+  const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([JSON.stringify(RULES, null, 1)], {type: 'application/json'})); link.download = 'rules.json'; link.click();
+};
+
+/* ---------- Start ---------- */
+setConn();
+(async () => {
+  if (CONN && CONN.token) {
+    try { await loadRulesRemote(); await pullAll(); } catch (e) { lastErr = e.message; }
+  }
+  route();
+  if (!RULES && !(CONN && CONN.token)) openSettings();
+})();
+})();

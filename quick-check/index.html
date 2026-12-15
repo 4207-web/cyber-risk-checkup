@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5-minute cyber risk check | Cyber Risk Checkup</title>
+<meta name="description" content="Ten plain questions about how your business protects its money, email and data. Get an instant green, yellow or red result.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e6f4f9);--soft:light-dark(#3c5a66,#9fc0cc);--card:light-dark(#ffffff,#0c3242);--line:light-dark(#b9dbe7,#1d4a5c);--hot:#ff2e7e;--deep:#06222e;--g:#1f9d6a;--y:#e0a400;--r:#d9363e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.05;margin:0 0 .4em}
+main{max-width:820px;margin:0 auto;padding:0 16px 48px}
+header.top{background:var(--deep);color:#e6f4f9;padding:28px 16px 22px}
+header.top .in{max-width:820px;margin:0 auto}
+header.top h1{font-size:clamp(32px,7vw,48px);color:#fff}
+header.top p{margin:0;color:#b9d7e2;max-width:60ch}
+.meter{display:flex;align-items:center;gap:12px;margin-top:18px;font-size:14px;color:#b9d7e2}
+.meter div{flex:1;height:10px;border-radius:5px;background:#1d4a5c;overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--hot);transition:width .25s}
+label.biz{display:block;margin:22px 0 6px;font-weight:600}
+input{font:inherit;font-size:16px;width:100%;max-width:420px;min-height:46px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+ol.qs{list-style:none;padding:0;margin:18px 0 0;counter-reset:q}
+ol.qs li{counter-increment:q;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+ol.qs li.done{border-color:var(--soft)}
+.qt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start}
+.qt::before{content:counter(q);font-family:"Space Grotesk",sans-serif;font-weight:700;background:var(--hot);color:#fff;border-radius:8px;padding:2px 9px;font-size:15px}
+.qt b{display:block;font-size:17px}
+.qt small{display:block;color:var(--soft);font-size:14px;margin-top:2px}
+.ans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.ans button{font:inherit;font-weight:600;min-height:46px;border-radius:999px;border:2px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.ans button:focus-visible,.btn:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.ans button[aria-pressed=true][data-v="2"]{background:var(--g);border-color:var(--g);color:#fff}
+.ans button[aria-pressed=true][data-v="1"]{background:var(--y);border-color:var(--y);color:#06222e}
+.ans button[aria-pressed=true][data-v="0"]{background:var(--r);border-color:var(--r);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 24px;border-radius:999px;background:var(--hot);color:#fff;font:inherit;font-weight:600;border:0;cursor:pointer;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+#result{margin-top:28px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 24px 48px -24px rgba(6,34,46,.45)}
+#result[hidden]{display:none}
+.verdict{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px;align-items:center}
+.light{display:grid;gap:8px;background:var(--deep);padding:10px;border-radius:16px}
+.light span{width:34px;height:34px;border-radius:50%;background:#1d4a5c}
+.light .on.g{background:var(--g);box-shadow:0 0 16px var(--g)}
+.light .on.y{background:var(--y);box-shadow:0 0 16px var(--y)}
+.light .on.r{background:var(--r);box-shadow:0 0 16px var(--r)}
+.verdict h2{font-size:clamp(28px,6vw,40px)}
+.verdict p{margin:0;color:var(--soft)}
+.tally{display:flex;flex-wrap:wrap;gap:8px 18px;margin:18px 0 4px;font-size:15px}
+.tally b{font-family:"Space Grotesk",sans-serif;font-size:22px;margin-right:4px}
+h3{font-size:20px;margin-top:22px}
+ul.first{list-style:none;padding:0;margin:0}
+ul.first li{padding:12px 0;border-top:1px solid var(--line)}
+ul.first li b{display:block}
+ul.first li span{color:var(--soft);font-size:15px}
+ul.first li em{display:block;font-style:normal;font-size:15px;margin-top:4px}
+ul.first li em::before{content:"Quick win: ";font-weight:700;color:var(--hot)}
+.next{margin-top:22px;background:var(--deep);color:#e6f4f9;border-radius:14px;padding:18px}
+.next h3{color:#fff;margin-top:0}
+.next p{margin:0 0 6px;color:#b9d7e2}
+.fine{font-size:13px;color:var(--soft);margin-top:16px}
+details{margin-top:28px;border-top:1px solid var(--line);padding-top:12px;color:var(--soft);font-size:15px}
+summary{cursor:pointer;font-weight:600;color:var(--ink);min-height:44px;display:flex;align-items:center}
+details ol{padding-left:20px}
+.pmark{display:none}
+.keep{margin-top:22px;border-top:1px solid var(--line);padding-top:6px}
+.keep label{display:block;font-weight:600;font-size:15px;margin-top:10px}
+.keep label input{display:block;margin-top:4px;max-width:none;font-weight:400}
+.keep .tick{display:flex;gap:10px;align-items:center;font-weight:400}
+.keep .tick input{width:22px;height:22px;min-height:0;margin:0;flex:none}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 12px}
+textarea{font:14px/1.4 Inter,system-ui,sans-serif;width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.sl{float:right;color:#ff8db5;font-weight:600;padding:10px 0;min-height:44px}
+#saved{margin-top:28px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:12px;background:var(--card)}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+td .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+td button{font:inherit;font-size:13px;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+body.view-saved main>:not(#saved){display:none}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+@media(max-width:480px){.verdict{grid-template-columns:1fr}.light{grid-auto-flow:column;justify-content:start;width:fit-content}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{
+ :root{color-scheme:light}
+ body{background:#fff;color:#000;font-size:12px}
+ header.top{background:#fff;color:#000;padding:0 0 8px;border-bottom:2px solid #000}
+ header.top h1{color:#000;font-size:24px}header.top p,.meter{color:#333}
+ .meter,.row,details,#bizIn,.ans,.keep,#copyMsg,#copyTxt,#saved,.sl{display:none!important}
+ label.biz::after{content:" ____________________________";font-weight:400}
+ ol.qs li{break-inside:avoid;border:1px solid #999;padding:8px 10px;margin-bottom:6px;background:#fff}
+ .qt b{font-size:13px}.qt small{font-size:11px;color:#333}
+ .pmark{display:block;margin:4px 0 0 38px;font-size:12px}
+ #result{box-shadow:none;border:1px solid #999;break-inside:avoid;background:#fff}
+ .next{background:#fff;color:#000;border:1px solid #999}.next h3,.next p{color:#000}
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="sl" href="../">Cyber Risk Checkup home</a>
+  <h1>5-minute cyber risk check</h1>
+  <p>Ten plain questions about how your business protects its money, email and data. Answer honestly. "Not sure" is a perfectly good answer.</p>
+  <div class="meter"><div><i id="bar"></i></div><span id="count">0 of 10 answered</span></div>
+</div></header>
+<main>
+  <label class="biz" for="bizIn">Business name (optional)</label>
+  <input id="bizIn" autocomplete="organization" placeholder="e.g. Maple Street Dental">
+  <ol class="qs" id="qs"></ol>
+  <div class="row">
+    <button class="btn" id="go" disabled>See my result</button>
+    <button class="btn ghost" id="reset">Start over</button>
+  </div>
+
+  <section id="result" hidden aria-live="polite">
+    <div class="verdict">
+      <div class="light" aria-hidden="true"><span class="r"></span><span class="y"></span><span class="g"></span></div>
+      <div><h2 id="vt"></h2><p id="vp"></p></div>
+    </div>
+    <div class="tally" id="tally"></div>
+    <div id="firstWrap"><h3>Talk about these first</h3><ul class="first" id="first"></ul></div>
+    <div class="next">
+      <h3>Next step: the full Cyber Risk Checkup</h3>
+      <p>This quick check only scratches the surface. The full Checkup covers about 70 items across seven areas, including how AI-powered scams target small businesses. We confirm the answers on screen rather than taking them on trust, and you get a plain-language report with a ranked, step-by-step fix list.</p>
+      <p>A few local businesses can get it free as pilot clients. Let's pick a time for a 20-minute fit call.</p>
+    </div>
+    <div class="keep" id="saveBox">
+      <h3>Email my results to Brian</h3>
+      <p class="fine" style="margin-top:4px">Get a free 20-minute walk-through of your result. This opens an email with your answers filled in, so you see exactly what is sent.</p>
+      <div class="f2">
+        <label>Your name<input id="cName" autocomplete="name"></label>
+        <label>Phone<input id="cReach" autocomplete="tel" placeholder="optional"></label>
+      </div>
+      <label>Note (optional)<input id="cNotes" placeholder="e.g. best time to call"></label>
+      <label class="tick"><input type="checkbox" id="cOk"> I'm happy to be contacted about the full Checkup</label>
+      <div class="row"><button class="btn" id="save">Email my results</button></div>
+      <p class="fine" id="saveMsg" role="status"></p>
+    </div>
+    <div class="row"><button class="btn ghost" id="copy">Copy my results</button></div>
+    <p class="fine" id="copyMsg" role="status">Want to talk it over? Copy your results and paste them into an email or text, or use Email my results above.</p>
+    <textarea id="copyTxt" hidden readonly rows="8"></textarea>
+    <p class="fine" id="stamp"></p>
+  </section>
+
+  
+
+  <details>
+    <summary>For the person running this check</summary>
+    <ol>
+      <li>Hand over the phone or tablet, or read the questions aloud. It takes about five minutes.</li>
+      <li>Don't debate answers. If they hesitate, "Not sure" is the right pick, and it is a good reason to look closer.</li>
+      <li>Walk through the "Talk about these first" list together. Each item has a quick win they can start this week.</li>
+      <li>Close with the next step: offer a pilot spot and book the fit call on the spot.</li>
+      <li>To leave a copy, print this page from the browser (it prints as a one-page checklist), or print it blank to fill in by hand.</li>
+    </ol>
+    <p>How the result works: Yes = 2 points, Not sure = 1, No = 0, out of 20. Questions 1 to 4 are the big four. Any "No" on them means red. Green needs 16 or more points and a "Yes" on all of the big four. Red is also under 10 points. Everything else is yellow. This is a conversation starter, not an assessment.</p>
+  </details>
+  <p class="fine">A quick self-check based on common small business risks. It is not a security assessment, and a good result here doesn't mean nothing is wrong.</p>
+</main>
+<script>
+{
+const Q=[
+ {t:"Do all email accounts need a code or app approval to log in, not just a password?",s:"Including the owner's and any admin accounts. This is called multi-factor authentication.",k:1,
+  why:"Stolen email passwords are the most common way small businesses get hit. A second step stops most of these break-ins.",fix:"Turn on multi-factor login for every email account, starting with the owner and anyone who handles money."},
+ {t:"Do your bank, payroll and accounting logins need a code too?",s:"Online banking, payroll service, QuickBooks or similar.",k:1,
+  why:"These logins lead straight to your money. A password alone isn't enough protection.",fix:"Turn on the extra login step in your bank, payroll and accounting apps today. Most take five minutes."},
+ {t:"Before paying a new invoice or changing someone's bank details, do you call them back on a number you already have?",s:"Not the number in the email, text or voicemail that asked.",k:1,
+  why:"Fake invoices and \"we changed banks\" emails cost small businesses more than any other scam, and AI-cloned voices make them more convincing.",fix:"Make a simple rule: every payment change gets a call-back to a known number, no exceptions, even for the boss."},
+ {t:"Are your important files and email backed up, with at least one copy that ransomware couldn't reach?",s:"For example, an offline drive or a backup service that can't be erased. Cloud email counts too.",k:1,
+  why:"If ransomware locks your files, a safe backup is the difference between a bad day and closing for weeks.",fix:"List what you can't lose, confirm each item is backed up, and keep one copy offline or locked."},
+ {t:"Have you actually restored something from backup in the last year to prove it works?",s:"A test restore, not just seeing that the backup ran.",
+  why:"Many businesses only find out their backups don't work when they need them most.",fix:"Pick one file or folder and restore it this month. Write down how long it took."},
+ {t:"Do all computers get updates automatically and have antivirus that someone keeps an eye on?",s:"Including laptops that leave the office. Old Windows versions that no longer get updates count as \"No\".",
+  why:"Out-of-date computers are easy targets, and antivirus that nobody watches can't warn you in time.",fix:"Switch on automatic updates and check every computer has working, current antivirus."},
+ {t:"Has your team been shown how to spot fake emails, texts and AI scams in the last year?",s:"Including fake calls or videos that sound like the boss or a vendor.",
+  why:"Scams now look and sound real. Staff who know the warning signs are your best early alarm.",fix:"Spend 15 minutes at a team meeting walking through two real scam examples and who to tell."},
+ {t:"Is there a clear rule about what company or customer information can go into AI tools like ChatGPT?",s:"Free and personal AI accounts may keep and reuse what's typed into them.",
+  why:"Staff often paste customer details or contracts into free AI tools without knowing where it goes.",fix:"Write a one-paragraph AI rule: which tools are approved and what must never be pasted in."},
+ {t:"When someone leaves, is all of their access turned off the same day, and are shared passwords changed?",s:"Email, cloud apps, building codes and any shared logins.",
+  why:"Former staff and forgotten accounts are an open door that often goes unnoticed for months.",fix:"Make a short leaver checklist of every system and account, and run it on their last day."},
+ {t:"If something went wrong tomorrow, do you know who's in charge and who to call?",s:"Someone owns cybersecurity, and you have your IT, bank and insurance contacts written down.",
+  why:"In the first hour of an attack, fast decisions save money. Without a plan, people freeze or make it worse.",fix:"Name one person in charge and put a one-page contact list (IT, bank, insurer) where everyone can find it."}
+];
+const A=[["Yes",2],["Not sure",1],["No",0]];
+const ans=Array(Q.length).fill(null);
+const $=id=>document.getElementById(id);
+let last=null;
+$('qs').innerHTML=Q.map((q,i)=>`<li id="q${i}"><div class="qt"><div><b>${q.t}</b><small>${q.s}</small></div></div>
+ <div class="ans" role="group" aria-label="Answer to question ${i+1}">${A.map(a=>`<button type="button" data-q="${i}" data-v="${a[1]}" aria-pressed="false">${a[0]}</button>`).join('')}</div>
+ <div class="pmark">☐ Yes &nbsp;&nbsp; ☐ Not sure &nbsp;&nbsp; ☐ No</div></li>`).join('');
+function sync(){
+ const n=ans.filter(v=>v!==null).length;
+ $('bar').style.width=(n*10)+'%';
+ $('count').textContent=`${n} of ${Q.length} answered`;
+ $('go').disabled=n<Q.length;
+ document.querySelectorAll('.ans button').forEach(b=>b.setAttribute('aria-pressed',ans[b.dataset.q]===+b.dataset.v));
+ Q.forEach((q,i)=>{const li=$('q'+i);li.classList.toggle('done',ans[i]!==null);
+  li.querySelector('.pmark').textContent=['Yes','Not sure','No'].map((l,j)=>(ans[i]===2-j?'☒ ':'☐ ')+l).join('    ')});
+}
+$('qs').addEventListener('click',e=>{const b=e.target.closest('button[data-q]');if(!b)return;
+ const i=+b.dataset.q;ans[i]=+b.dataset.v;sync();
+ if(!$('result').hidden)show();
+ const nx=$('q'+(i+1));if(nx&&ans[i+1]===null&&nx.getBoundingClientRect().top>innerHeight*.7)nx.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'center'});
+});
+function show(){
+ const pts=ans.reduce((s,v)=>s+v,0);
+ const bigNo=Q.some((q,i)=>q.k&&ans[i]===0), bigAllYes=Q.every((q,i)=>!q.k||ans[i]===2);
+ const c=(bigNo||pts<10)?'r':(pts>=16&&bigAllYes)?'g':'y';
+ const V={g:["Green: a solid start","You have the basics in place. The full Checkup confirms that's really true and finds the smaller gaps that are easy to miss."],
+  y:["Yellow: some gaps to close","Some important protections are missing or uncertain. None of this is unusual, and most fixes are quick and low cost."],
+  r:["Red: worth fixing soon","At least one of the big four protections against money loss and ransomware is missing, or several gaps add up. The good news: the first fixes are usually simple."]}[c];
+ document.querySelectorAll('.light span').forEach(s=>s.classList.toggle('on',s.classList.contains(c)));
+ $('vt').textContent=V[0];$('vp').textContent=V[1];
+ const cnt=v=>ans.filter(a=>a===v).length;
+ $('tally').innerHTML=`<span><b>${pts}</b>of 20 points</span><span><b>${cnt(2)}</b>Yes</span><span><b>${cnt(1)}</b>Not sure</span><span><b>${cnt(0)}</b>No</span>`;
+ const gaps=Q.map((q,i)=>({q,i,o:(ans[i]===0?0:2)+(q.k?0:1)})).filter(g=>ans[g.i]<2).sort((a,b)=>a.o-b.o||a.i-b.i).slice(0,3);
+ $('firstWrap').hidden=!gaps.length;
+ $('first').innerHTML=gaps.map(g=>`<li><b>${g.i+1}. ${ans[g.i]===0?'No':'Not sure'}: ${g.q.t.replace(/\?$/,'')}</b><span>${g.q.why}</span><em>${g.q.fix}</em></li>`).join('');
+ const biz=$('bizIn').value.trim(), d=new Date();
+ $('stamp').textContent=(biz?biz+' · ':'')+'Quick check taken '+d.toLocaleDateString(undefined,{year:'numeric',month:'long',day:'numeric'});
+ $('result').hidden=false;
+ last={c,pts,biz};
+}
+$('go').addEventListener('click',()=>{show();$('result').scrollIntoView({behavior:'smooth',block:'start'})});
+$('bizIn').addEventListener('input',()=>{if(!$('result').hidden)show()});
+$('reset').addEventListener('click',()=>{ans.fill(null);$('bizIn').value='';['cName','cReach','cNotes'].forEach(i=>$(i).value='');$('cOk').checked=false;$('saveMsg').textContent='';$('copyTxt').hidden=true;$('result').hidden=true;sync();scrollTo({top:0})});
+sync();
+
+const L=['No','Not sure','Yes'], CN={g:'Green',y:'Yellow',r:'Red'};
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function resultText(){
+ const lines=[`5-minute cyber risk check${last.biz?' – '+last.biz:''}`,`Result: ${CN[last.c]} (${last.pts} of 20 points)`,''];
+ Q.forEach((q,i)=>lines.push(`${i+1}. ${q.t} ${L[ans[i]]}`));
+ return lines.join('\n');
+}
+$('copy').addEventListener('click',async()=>{
+ if(!last)return;const t=resultText();
+ try{await navigator.clipboard.writeText(t);$('copyMsg').textContent='Copied. Paste it into an email or text.';}
+ catch(e){const a=$('copyTxt');a.value=t;a.hidden=false;a.select();$('copyMsg').textContent='Select the text below and copy it.';}
+});
+$('save').addEventListener('click',()=>{
+ if(!last)return;
+ const extra=[$('cName').value.trim()&&('Name: '+$('cName').value.trim()),$('cReach').value.trim()&&('Phone: '+$('cReach').value.trim()),$('cNotes').value.trim()&&('Note: '+$('cNotes').value.trim()),'OK to contact about the full Checkup: '+($('cOk').checked?'Yes':'No')].filter(Boolean).join('\n');
+ window.emailBrian('Quick check result: '+CN[last.c]+(last.biz?' – '+last.biz:''),resultText()+'\n\n'+extra);
+ $('saveMsg').textContent='Your email app should open with the results filled in. Press Send there to finish.';
+});
+}
+</script>
+<script src="../assets/config.js"></script>
+<script src="../assets/contact.js"></script>
+</body>
+</html>

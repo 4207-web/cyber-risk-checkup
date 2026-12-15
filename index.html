@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyber Risk Checkup | Small business cybersecurity, Fort Wayne</title>
+<meta name="description" content="A plain-language cybersecurity checkup for small businesses in the Fort Wayne area: a one-page scorecard, a written report and a top-10 fix list, including AI-driven scams.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#e6f4f9);--soft:light-dark(#3c5a66,#9fc0cc);--card:light-dark(#ffffff,#0c3242);--line:light-dark(#b9dbe7,#1d4a5c);--hot:#ff2e7e;--deep:#06222e;--g:#1f9d6a;--y:#e0a400;--r:#d9363e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",system-ui,sans-serif;line-height:1.05;margin:0 0 .5em}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(28px,3.6vw,40px)}h3{font-size:19px;line-height:1.25}
+p{margin:0 0 1em;max-width:66ch}
+a{color:inherit}
+.band{padding-block:clamp(36px,5vw,72px);padding-inline:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+nav{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding:14px max(5vw,16px);border-bottom:1px solid var(--line)}
+nav b{font-family:"Space Grotesk",sans-serif;font-size:18px}
+nav div{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:15px}
+nav div a{text-decoration:none;padding:8px 0}
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:999px;background:var(--hot);color:#fff;font-weight:600;text-decoration:none;border:0}
+.btn:focus-visible,a:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.lead{font-size:18px;color:var(--soft)}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.pill{display:inline-block;background:var(--deep);color:#fff;border-radius:999px;padding:6px 14px;font-size:14px;margin-bottom:18px}
+:root[data-theme=dark] .pill{background:#e6f4f9;color:#06222e}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .pill{background:#e6f4f9;color:#06222e}}
+.score{background:var(--card);border-radius:18px;padding:22px;box-shadow:0 24px 48px -24px rgba(6,34,46,.45);border:1px solid var(--line)}
+.score header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.score header b{font-family:"Space Grotesk",sans-serif;font-size:20px}
+.score header span{font-size:13px;color:var(--soft)}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:15px}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px}
+.row em{font-style:normal;font-weight:600;font-size:13px;text-align:right}
+.note{font-size:13px;color:var(--soft);margin-top:10px}
+.dark{background:var(--deep);color:#e6f4f9}
+.dark .lead,.dark p{color:#b9d7e2}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.tile p{margin:0;color:var(--soft);font-size:15px}
+.tile.ai{border:2px solid var(--hot)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:0;counter-reset:s;margin-top:28px}
+.steps div{padding:18px 18px 18px 0;border-top:4px solid var(--hot);counter-increment:s}
+.steps div::before{content:"Step " counter(s);display:block;font-size:13px;color:#ff8db5;margin:10px 0 4px}
+.steps h3{color:#fff}
+.steps p{font-size:15px}
+.get{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.doc{list-style:none;padding:0;margin:0}
+.doc li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;padding:16px 0;border-top:1px solid var(--line)}
+.doc li span{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:15px;background:var(--hot);color:#fff;border-radius:8px;padding:4px 10px;height:fit-content}
+.doc p{margin:0;color:var(--soft);font-size:15px}
+.fix{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.fix ol{margin:0;padding-left:1.3em}
+.fix li{padding:6px 0;border-bottom:1px dashed var(--line);font-size:15px}
+.fix li small{display:block;color:var(--soft);font-size:13px}
+.pilot{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
+.big{font-family:"Space Grotesk",sans-serif;font-size:clamp(44px,7vw,80px);line-height:1;color:var(--hot);margin-bottom:8px}
+.check{list-style:none;padding:0;margin:0}
+.check li{padding:10px 0 10px 30px;border-top:1px solid var(--line);position:relative}
+.check li::before{content:"";position:absolute;left:4px;top:17px;width:12px;height:7px;border-left:3px solid var(--hot);border-bottom:3px solid var(--hot);transform:rotate(-45deg)}
+.tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+.tiers div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.tiers b{display:block;font-family:"Space Grotesk",sans-serif;font-size:20px}
+.tiers small{color:var(--soft);font-size:13px}
+details{border-top:1px solid var(--line);padding:14px 0}
+details summary{cursor:pointer;font-weight:600;min-height:28px}
+details p{margin:10px 0 0;color:var(--soft)}
+footer{font-size:14px;color:#b9d7e2}
+footer .in{display:flex;flex-wrap:wrap;gap:16px 40px;justify-content:space-between;align-items:center}
+@media(max-width:760px){.hero,.get,.pilot{grid-template-columns:minmax(0,1fr)}.tiers{grid-template-columns:minmax(0,1fr)}}
+.contact{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:clamp(24px,4vw,56px);align-items:start}
+.cf{background:var(--card);color:var(--ink);border-radius:16px;padding:22px;display:grid;gap:12px}
+.cf label{display:grid;gap:4px;font-weight:600;font-size:15px}
+.cf input,.cf textarea{font:16px/1.4 Inter,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+.cf .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.cf .hp{position:absolute;left:-9999px}
+.cf p{margin:0;font-size:14px;color:var(--soft)}
+.dark a.mail{color:#fff;font-weight:600}
+@media(max-width:760px){.contact{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<nav>
+  <b>Cyber Risk Checkup</b>
+  <div><a href="#check">What we check</a><a href="#how">How it works</a><a href="#get">What you get</a><a href="#pilot">Free pilot</a><a href="#faq">FAQ</a><a href="quick-check/">5-minute check</a><a href="email-security/">Email security</a><a href="#contact">Contact</a></div>
+</nav>
+
+<section class="band"><div class="in hero">
+  <div>
+    <span class="pill">Free pilot for a few local businesses</span>
+    <h1>AI made old scams more convincing. Find out if your business is exposed.</h1>
+    <p class="lead">A plain-language cybersecurity checkup for businesses with 1 to 250 staff. You get a one-page scorecard, a written report and a top-10 fix list you can act on, built on the NIST framework written for small businesses.</p>
+    <div class="ctas"><a class="btn" href="#book">Book a 20-minute call</a><a class="btn ghost" href="quick-check/">Take the 5-minute check</a></div>
+  </div>
+  <div class="score" aria-label="Sample owner scorecard">
+    <header><b>Owner summary</b><span>Sample business, 18 staff</span></header>
+    <div id="bars"></div>
+    <p class="note">Example scores for illustration. Your report shows your own.</p>
+  </div>
+</div></section>
+
+<section class="band" id="check"><div class="in">
+  <h2>Seven areas, scored red, yellow or green</h2>
+  <p class="lead">The checkup follows the six functions of the NIST Cybersecurity Framework 2.0 Small Business Quick-Start Guide, plus a module on the newer AI-driven risks most assessments skip.</p>
+  <div class="grid" id="areas"></div>
+</div></section>
+
+<section class="band dark" id="how"><div class="in">
+  <h2>How it works</h2>
+  <p class="lead">About two hours of your time, spread over two to three weeks. Everything is done remotely, and every technical check is read-only.</p>
+  <div class="steps" id="steps"></div>
+</div></section>
+
+<section class="band" id="get"><div class="in get">
+  <div>
+    <h2>What you get</h2>
+    <p class="lead">Four items, the same for every client, written for the owner and not for an IT department.</p>
+    <ul class="doc" id="docs"></ul>
+  </div>
+  <div class="fix" aria-label="Sample top-10 fix list">
+    <h3>Top-10 fix list, sample</h3>
+    <ol id="fixes"></ol>
+    <p class="note">Sample items. Each comes with a rough effort estimate and a 30, 60 or 90 day target.</p>
+  </div>
+</div></section>
+
+<section class="band dark" id="pilot"><div class="in pilot">
+  <div>
+    <div class="big">$0</div>
+    <h2 style="color:#fff">The pilot checkup is free</h2>
+    <p>I'm taking on a small number of pilot clients at no cost while I refine the process. You get the full checkup and all four deliverables. In return I ask for honest feedback afterwards and, only if you're happy with it, a short testimonial.</p>
+    <a class="btn" href="#book">Ask for a pilot spot</a>
+  </div>
+  <div>
+    <p style="margin-bottom:6px">After the pilot, the checkup is sold at fixed prices by company size:</p>
+    <div class="tiers">
+      <div><small>1 to 10 staff</small><b>$995+</b></div>
+      <div><small>11 to 50 staff</small><b>$2,500+</b></div>
+      <div><small>51 to 250 staff</small><b>$5,000+</b></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band"><div class="in get">
+  <div>
+    <h2>Why now</h2>
+    <p>In 2025, complaints to the FBI that mentioned AI reported about $893 million in losses (FBI IC3 data, as reported by Trusona). Most of it is old fraud in a new disguise: a cloned voice asking for a wire, a perfectly written fake invoice, staff pasting client data into a chatbot.</p>
+    <p>You don't need to panic about any of that. You need to know whether your payment checks, logins, backups and staff habits would hold up. That's what the checkup tells you.</p>
+  </div>
+  <div>
+    <h2>What it is not</h2>
+    <ul class="check">
+      <li>Not a penetration test. Nothing is attacked or broken into.</li>
+      <li>Read-only. No changes are made to your systems, and nothing is scanned without your written OK.</li>
+      <li>Confidential. Your findings are stored securely, shared only with you, and deleted on a set schedule.</li>
+      <li>A snapshot in time, not a guarantee. It shows where you stand today and what to fix first.</li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band" id="faq" style="padding-top:0"><div class="in">
+  <h2>Questions</h2>
+  <div id="qs"></div>
+</div></section>
+
+<section class="band dark" id="book"><div class="in contact" id="contact">
+  <div>
+    <h2 style="color:#fff">Book a 20-minute fit call</h2>
+    <p>We'll talk about your business, whether the checkup fits, and when a pilot slot is open. No sales pitch and no obligation.</p>
+    <div class="ctas"><a class="btn" data-booking href="#contact">Pick a time</a></div>
+    <p class="note" data-booking-note style="color:#9fc0cc">Online booking is coming soon. Until then, the button opens an email and I'll reply with times.</p>
+    <p><span data-site-owner>Brian Collentine</span><br>Fort Wayne, Indiana area and remote</p>
+  </div>
+  <div class="cf">
+    <h3>Get in touch</h3>
+    <p>Email is the quickest way to reach me. Tell me a little about your business and how many staff you have, and I'll reply within one business day.</p>
+    <div><a class="btn" data-site-email data-subject="Cyber Risk Checkup question" href="mailto:info@fwaic.com">info@fwaic.com</a></div>
+  </div>
+</div></section>
+
+<footer class="band dark" style="padding-top:0"><div class="in">
+  <span>Cyber Risk Checkup · <span data-site-owner>Brian Collentine</span> · <a data-site-email href="mailto:info@fwaic.com">info@fwaic.com</a> · Serving the Fort Wayne area and remote clients</span>
+  <span>Built on the NIST CSF 2.0 Small Business Quick-Start Guide (SP 1300)</span>
+</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const col={G:'var(--g)',Y:'var(--y)',R:'var(--r)'},lab={G:'Green',Y:'Yellow',R:'Red'};
+const bars=[['Govern',40,'R'],['Identify',62,'Y'],['Protect',55,'Y'],['Detect',38,'R'],['Respond',30,'R'],['Recover',78,'G'],['AI risks',35,'R']];
+document.getElementById('bars').innerHTML=bars.map(([n,v,c])=>`<div class="row"><span>${n}</span><div class="bar"><i style="width:${v}%;background:${col[c]}"></i></div><em style="color:${col[c]}">${lab[c]}</em></div>`).join('');
+const areas=[['Govern','Who owns security, written policies, cyber insurance requirements, and how vendors are vetted.'],['Identify','What devices, accounts, data and cloud services you have, and which matter most.'],['Protect','Multi-factor login, admin accounts, patching, antivirus, and email security settings.'],['Detect','Whether anyone would notice a break-in, from alerts and logs to a scan of your domain from the outside.'],['Respond','Whether there is a plan, and who to call, when something goes wrong.'],['Recover','Whether backups exist, are kept apart from your network, and have actually been restored.'],['AI risks','How wire and payment requests are verified against cloned voices, which AI tools staff use, what data goes into them, and whether you have an AI use policy.']];
+document.getElementById('areas').innerHTML=areas.map(([h,p],i)=>`<div class="tile${i==6?' ai':''}"><h3>${h}</h3><p>${p}</p></div>`).join('');
+const steps=[['Intake form','A 15-minute online questionnaire about your business, staff, systems and vendors.'],['Interview','A 60 to 90 minute video call with the owner or office manager.'],['Read-only checks','With your written OK: email settings, an outside scan of your domain, and a review of your Microsoft 365 or Google settings.'],['Report','Findings are written up from a standard template within about two weeks.'],['Readout call','A 45-minute walk-through of the results, the fix list, and your questions.']];
+document.getElementById('steps').innerHTML=steps.map(([h,p])=>`<div><h3>${h}</h3><p>${p}</p></div>`).join('');
+const docs=[['1 page','Owner summary','A red, yellow or green score for each area, and the three things to do first.'],['10–15 pages','Posture report','What was found, the evidence, and where things stand today, in plain language.'],['Top 10','Fix list','Prioritised fixes split into 30, 60 and 90 days, each with a rough effort estimate.'],['45 min','Readout call','We go through it together so nothing is left unclear.']];
+document.getElementById('docs').innerHTML=docs.map(([t,h,p])=>`<li><span>${t}</span><div><h3>${h}</h3><p>${p}</p></div></li>`).join('');
+const fixes=[['Turn on multi-factor login for every email account','About 2 hours · 30 days'],['Require a call-back on a known number before any wire or bank change','About 1 hour · 30 days'],['Set DMARC on your domain so others can\'t send email as you','About 1 hour · 30 days'],['Test restoring one file and one mailbox from backup','About half a day · 60 days'],['Adopt a one-page AI use policy for staff','About 2 hours · 60 days']];
+document.getElementById('fixes').innerHTML=fixes.map(([h,s])=>`<li>${esc(h)}<small>${s}</small></li>`).join('');
+const qs=[['Do you need passwords or admin access?','No. You stay in control. For the Microsoft 365 or Google review, you either share your screen while we look together or grant temporary read-only access that you remove afterwards.'],['Will this disrupt my staff?','No. Only the owner or office manager is involved, for about two hours in total. Staff don\'t need to do anything.'],['Will you fix the problems you find?','The checkup is the diagnosis. You can fix things yourself, hand the list to your current IT provider, or ask for help with the fixes separately.'],['Who sees my results?','Only you. Pilot findings are never shared or published, and any testimonial is used only with your written approval.'],['Is this useful for cyber insurance?','Many insurers now ask about multi-factor login, backups and incident plans. The report covers these, so it helps you answer the application honestly.']];
+document.getElementById('qs').innerHTML=qs.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
+}
+</script>
+<script src="assets/config.js"></script>
+<script src="assets/contact.js"></script>
+</body>
+</html>

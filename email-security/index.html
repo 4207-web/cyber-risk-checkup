@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who can send email as you? SPF, DKIM and DMARC explained | Cyber Risk Checkup</title>
+<meta name="description" content="Plain-language guide to SPF, DKIM and DMARC: the three free settings that stop scammers sending email as your business.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#f2f2ee);--mute:light-dark(#55554f,#b4b4ad);--plane:light-dark(#d8d8d4,#2e2e2b);--soft:light-dark(#f1f1ee,#232321);--hi:#ffe600;--hiink:#111}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.alt{background:var(--soft)}
+h1{font-weight:500;font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 16px;letter-spacing:-.01em}
+h2{font-weight:500;font-size:clamp(28px,3.6vw,40px);line-height:1.1;margin:0 0 8px}
+h3{font-size:19px;margin:28px 0 6px}
+p{margin:0 0 14px;max-width:68ch}
+.lead{font-size:clamp(18px,2vw,21px);max-width:60ch}
+.small{font-size:14px;color:var(--mute)}
+.hero{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(20px,4vw,56px);align-items:center}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}}
+figure{margin:0}
+figure svg{width:100%;height:auto;display:block;color:var(--ink)}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,40px);margin-top:20px}
+@media(max-width:760px){.trio{grid-template-columns:minmax(0,1fr)}}
+.trio div{border-top:2px solid var(--ink);padding-top:12px}
+.trio b{display:block;font-size:22px;font-weight:500}
+#cast{border-top:1px solid var(--plane)}
+.trio i{font-style:normal;color:var(--mute)}
+.nav{display:flex;gap:20px;flex-wrap:wrap;font-size:15px;margin-top:24px}
+.nav a{color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,40px);margin:18px 0}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--bg);border:1px solid var(--plane);padding:16px}
+.alt .panel{background:var(--bg)}
+.band:not(.alt) .panel{background:var(--soft);border-color:transparent}
+.panel h4{margin:0 0 6px;font-size:16px}
+.story{border-left:3px solid var(--ink);padding-left:16px;margin:16px 0}
+pre{background:var(--plane);padding:12px 14px;font-size:14px;margin:6px 0 4px;white-space:pre;overflow-x:auto}
+code{font-family:ui-monospace,Menlo,Consolas,monospace}
+.mark{background:var(--hi);color:var(--hiink);padding:0 4px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--plane)}
+th{font-weight:700}
+.steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:20px;counter-reset:s}
+@media(max-width:860px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps div{background:var(--plane);padding:12px;font-size:15px}
+.steps div:last-child{background:var(--hi);color:var(--hiink)}
+.steps b{display:block}
+a{color:inherit}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:700}.stack td:empty{display:none}}
+@media print{.band{padding-block:18px}.nav{display:none}section{break-inside:avoid-page}figure{break-inside:avoid}body{font-size:12pt}}
+.anim{background:var(--bg);border:1px solid var(--plane);padding:clamp(12px,1.6vw,20px);margin:22px 0}
+.band:not(.alt) .anim{border-color:var(--plane)}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.anim button{font:500 16px/1.2 "Hanken Grotesk",system-ui,sans-serif;min-height:48px;padding:8px 14px;background:var(--bg);color:var(--ink);border:1.5px solid var(--ink);border-radius:0;cursor:pointer}
+.pick button{text-align:left;border-bottom-width:6px}
+.pick button b{display:block;font-size:17px}
+.pick .bad{border-bottom-color:#d92d20}.pick .ok{border-bottom-color:#16874a}
+.anim button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.anim button:focus-visible,.anim input:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.anim svg{display:block;width:100%;margin:12px 0 0;background:#f6f6f2;font-family:"Hanken Grotesk",system-ui,sans-serif}
+.cap{font-size:clamp(20px,2.4vw,28px);line-height:1.2;font-weight:700;min-height:2.4em;max-width:none;margin:14px 0 6px;display:flex;align-items:center}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.ctl input{flex:1 1 140px;height:44px;margin:0;accent-color:var(--ink);cursor:pointer}
+.ctl .play{min-width:96px}.ctl .go{background:var(--hi);color:#111;border-color:#111}.ctl .go[hidden]{display:none}
+@media(max-width:600px){.pick button{padding:8px;font-size:13px}.pick button b{font-size:14px}.ctl .go{flex:1 1 100%}}
+.paper{display:none}
+@media print{.anim{display:none}.two.paper{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div style="padding:12px max(5vw,16px);font:15px/1.4 Inter,system-ui,sans-serif;display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between"><a href="../" style="color:inherit;font-weight:600">← Cyber Risk Checkup</a><span><a href="../quick-check/" style="color:inherit">Take the 5-minute check</a> · <a href="../#contact" style="color:inherit">Contact</a></span></div>
+
+<header class="band">
+ <div class="in hero">
+  <div>
+   <h1>Who is allowed to send email as you?</h1>
+   <p class="lead">Three free settings, called SPF, DKIM and DMARC, let your customers' email systems, like Pat's at Lakeside Dental, tell a real message from your business apart from a forgery. With all three set correctly, a fake invoice sent in your name is thrown out before your customer ever sees it.</p>
+   <p>They live in your domain's public DNS, the internet's address book. Gmail, Outlook and every other mail system read them on every message. Business email scams cost US victims close to $2.8 billion in 2024, according to the <a href="https://www.nacha.org/news/fbis-ic3-finds-almost-85-billion-lost-business-email-compromise-last-three-years">FBI's internet crime report</a>.</p>
+   <nav class="nav scroll"><a href="#cast">Who's who</a><a href="#spf">SPF</a><a href="#dkim">DKIM</a><a href="#dmarc">DMARC</a><a href="#together">Working together</a><a href="#compare">Side by side</a><a href="#limits">What they don't stop</a><a href="#path">Getting there</a></nav>
+  </div>
+  <figure>
+   <svg id="hero" viewBox="0 0 640 400" role="img" aria-label="Two emails both claim to be from billing at yourcompany.com. The receiving mail server runs SPF, DKIM and DMARC checks. The real one reaches the inbox; the fake one is rejected."></svg>
+   <figcaption>Two emails, both "From" your address. The checks on Pat's mail server tell yours apart from the scammer's.</figcaption>
+  </figure>
+ </div>
+</header>
+
+<section class="band" id="cast">
+ <div class="in">
+  <h2>Who's who in these stories</h2>
+  <p>Every example on this page uses the same three people. Wherever it says "you" or "your", it means the business owner.</p>
+  <div class="trio cast">
+   <div><b>You</b><i>The business owner</i><p>You run a small business whose email address ends in <strong>@yourcompany.com</strong>. You send invoices and payment details to customers by email.</p></div>
+   <div><b>Pat</b><i>Your customer</i><p>Office manager at <strong>Lakeside Dental</strong>, one of your customers. Pat receives your invoices and pays them. Lakeside's mail server is the one doing the checking.</p></div>
+   <div><b>The scammer</b><i>Pretending to be you</i><p>Wants Pat to send your payment to their bank account, by emailing Pat while posing as <strong>@yourcompany.com</strong>.</p></div>
+  </div>
+  <p class="small">All three are made up for illustration, along with scam-mailer.net and the address 203.0.113.7.</p>
+ </div>
+</section>
+
+<section class="band alt">
+ <div class="in">
+  <h2>Think of a front desk</h2>
+  <p>Pat's mail server at Lakeside Dental is a receptionist deciding which deliveries to let in. Each record gives that receptionist one more way to check.</p>
+  <div class="trio">
+   <div><b>SPF</b><i>The guest list</i><p>A list of the mail servers allowed to send email for your domain. A delivery from anyone else is suspicious.</p></div>
+   <div><b>DKIM</b><i>The wax seal</i><p>A digital signature stamped on every message you send. A forger can't copy it, and any change to the message breaks it.</p></div>
+   <div><b>DMARC</b><i>The instructions</i><p>Tells the receptionist what to do when a check fails (deliver, quarantine or reject), and mails you a report of every attempt.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="spf">
+ <div class="in">
+  <h2>SPF stops strange servers sending as you</h2>
+  <p>SPF (Sender Policy Framework) is one line in your DNS that lists every service allowed to send your email: Microsoft 365, your invoicing app, your newsletter tool. Anything not on the list fails.</p>
+  <div class="anim" data-a="spf" role="group" aria-label="SPF animation">
+   <div class="pick"></div>
+   <svg viewBox="0 0 1300 560" role="img" aria-label="Cartoon: an email travels from its sender to a guard at Pat's mail server, who checks it and either lets it in or turns it away. The text below says what is happening."></svg>
+   <p class="cap"></p>
+   <div class="ctl"><button type="button" class="play">Play</button><input type="range" min="0" max="20" step="0.01" value="0" aria-label="Position in the animation"><button type="button" class="go" hidden>Next</button></div>
+  </div>
+  <div class="story">
+   <h3>The story: the fake invoice</h3>
+   <p>It's the last week of the month. Pat is clearing Lakeside Dental's bills before payroll. A scammer knows you do business together; your logo is on Lakeside's "partners" page. For about $5, they rent a mail server on the other side of the world, at address 203.0.113.7, and type "billing@yourcompany.com" into the From field. Nothing stops anyone from typing any address there. Meanwhile, you're at your desk working through a busy day, with no idea any of this is happening.</p>
+   <p>The email reads: "We've switched banks. Please send this month's payment of $4,860 to our new account below." It copies your signature block from a real email Pat once forwarded around.</p>
+   <p><b>Without SPF:</b> Lakeside's mail server asks yourcompany.com, your domain, "Who's allowed to send your mail?" and gets no answer. With no list to check, it shrugs and delivers. Pat sees your name, your signature and a believable request. The money goes out Friday. You find out three weeks later when you call about a late payment.</p>
+   <p><b>With SPF:</b> Same email, same Friday. This time Lakeside's server finds your guest list: Microsoft 365 and your invoicing app, nobody else. The message came from 203.0.113.7, which isn't on it. SPF fails, the email is marked suspicious, and Pat never has to make the call. Your day goes on as normal, and the scam never touches you.</p>
+  </div>
+  <div class="two paper">
+   <figure><svg id="spf0" viewBox="0 0 540 170" role="img" aria-label="Without SPF, the fake invoice is delivered."></svg><figcaption>Without SPF: nothing to check against, so it is delivered.</figcaption></figure>
+   <figure><svg id="spf1" viewBox="0 0 540 170" role="img" aria-label="With SPF, the scammer's server is not on the list and the check fails."></svg><figcaption>With SPF: the scammer's server isn't on your list, so the check fails.</figcaption></figure>
+  </div>
+  <div class="two">
+   <div class="panel"><h4>What the record looks like</h4><p class="small">A TXT record on yourcompany.com, for a business on Microsoft 365:</p><pre><code>v=spf1 include:spf.protection.outlook.com -all</code></pre><p class="small">"-all" at the end means "nobody else." There must be only one SPF record.</p></div>
+   <div class="panel"><h4>What SPF can't do alone</h4><p>SPF checks a hidden "return address" on the envelope, not the "From" address Pat sees. A clever scammer puts their own domain on the envelope, passes SPF for it, and still shows your address in the From line. DMARC closes that gap.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band alt" id="dkim">
+ <div class="in">
+  <h2>DKIM proves a message is really yours and unchanged</h2>
+  <p>DKIM (DomainKeys Identified Mail) has your email service sign every outgoing message with a secret key. The matching public key sits in your DNS, so any receiver can check the signature. Only your email service has the secret key.</p>
+  <div class="anim" data-a="dkim" role="group" aria-label="DKIM animation">
+   <div class="pick"></div>
+   <svg viewBox="0 0 1300 560" role="img" aria-label="Cartoon: an email travels from its sender to a guard at Pat's mail server, who checks it and either lets it in or turns it away. The text below says what is happening."></svg>
+   <p class="cap"></p>
+   <div class="ctl"><button type="button" class="play">Play</button><input type="range" min="0" max="20" step="0.01" value="0" aria-label="Position in the animation"><button type="button" class="go" hidden>Next</button></div>
+  </div>
+  <div class="story">
+   <h3>The story: the edited payment details</h3>
+   <p>Your bookkeeper emails Pat a genuine invoice with your bank details for payment. The email travels across the internet, passing through several mail servers before it reaches Lakeside Dental.</p>
+   <p>The scammer manages to get in the middle of that trip, or simply writes a fresh copy of the email. Either way, Pat receives a message that looks exactly like yours, with one change: the account number now belongs to the scammer.</p>
+   <p><b>Without DKIM:</b> Lakeside's mail server has no way to tell whether the words in the message are the words you wrote. The edited invoice arrives looking perfectly normal, and Pat updates your payment details to the scammer's account.</p>
+   <p><b>With DKIM:</b> Before your email leaves, your email service stamps it with a digital seal made from the exact words inside it, using a secret key only it holds. Lakeside's server checks the seal using the public key in your DNS. If even one digit of the account number changed, the seal no longer matches, and the message is flagged as not genuine. A copy the scammer wrote from scratch has no valid seal at all, because they don't have your secret key.</p>
+  </div>
+  <div class="two paper">
+   <figure><svg id="dkim0" viewBox="0 0 540 170" role="img" aria-label="Without DKIM, an edited message is delivered with no warning."></svg><figcaption>Without DKIM: no seal to check, so the change goes unnoticed.</figcaption></figure>
+   <figure><svg id="dkim1" viewBox="0 0 540 170" role="img" aria-label="With DKIM, the forged or edited message has no valid signature and fails."></svg><figcaption>With DKIM: a forgery has no valid seal, and an edit breaks it.</figcaption></figure>
+  </div>
+  <div class="two">
+   <div class="panel"><h4>What the record looks like</h4><p class="small">A public key published under a "selector" name your email service picks:</p><pre><code>selector1._domainkey.yourcompany.com
+v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOC...</code></pre><p class="small">Microsoft 365 and Google Workspace create this for you; you usually just switch signing on.</p></div>
+   <div class="panel"><h4>What DKIM can't do alone</h4><p>Lakeside's server can tell a seal is broken or missing, but DKIM itself doesn't say what to do about it. An unsealed message may still be delivered. DMARC is what turns "no valid seal from yourcompany.com" into "send it to junk" or "reject it".</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="dmarc">
+ <div class="in">
+  <h2>DMARC ties it to your name and tells receivers to reject fakes</h2>
+  <p>DMARC (Domain-based Message Authentication, Reporting and Conformance) adds two things. It requires that the domain which passed SPF or DKIM <b>matches the From address the customer sees</b>. And it tells receivers what to do when it doesn't: let it through (<code>p=none</code>), send it to junk (<code>p=quarantine</code>) or refuse it (<code>p=reject</code>).</p>
+  <div class="anim" data-a="dmarc" role="group" aria-label="DMARC animation">
+   <div class="pick"></div>
+   <svg viewBox="0 0 1300 560" role="img" aria-label="Cartoon: an email travels from its sender to a guard at Pat's mail server, who checks it and either lets it in or turns it away. The text below says what is happening."></svg>
+   <p class="cap"></p>
+   <div class="ctl"><button type="button" class="play">Play</button><input type="range" min="0" max="20" step="0.01" value="0" aria-label="Position in the animation"><button type="button" class="go" hidden>Next</button></div>
+  </div>
+  <div class="story">
+   <h3>The story: the look-right sender</h3>
+   <p>Months later, a smarter scammer tries again. They've learned SPF and DKIM, so they buy their own domain, scam-mailer.net, and set it up perfectly: their own guest list, their own seal. Then they send the fake invoice with scam-mailer.net on the hidden envelope and on the seal, but "billing@yourcompany.com" in the From line that Pat actually reads.</p>
+   <p>Lakeside's server runs the checks. SPF: does this server belong to scam-mailer.net? (It's not checking yours.) Yes, pass. DKIM: is this a valid scam-mailer.net seal? Yes, pass. Every check is green. It's just the wrong company's green.</p>
+   <p><b>Without DMARC:</b> Nothing asks whether those passing checks have anything to do with the name Pat sees. The email is delivered with a clean bill of health, and it looks even more trustworthy than the first attempt.</p>
+   <p><b>With DMARC set to reject:</b> Lakeside's server asks one more question: "The From line says yourcompany.com. Did yourcompany.com pass SPF or DKIM?" It didn't; scam-mailer.net did. Your DMARC record says "reject anything that fails," so the email is refused at the door. The next morning, a report lands in your DMARC mailbox showing a server you don't recognize tried to send as you. You can warn Lakeside and your other customers before the scammer tries somewhere else.</p>
+  </div>
+  <div class="two paper">
+   <figure><svg id="dmarc0" viewBox="0 0 540 170" role="img" aria-label="Without DMARC, checks pass for the scammer's own domain and the fake is delivered."></svg><figcaption>Without DMARC: checks pass, but for the scammer's domain. Delivered.</figcaption></figure>
+   <figure><svg id="dmarc1" viewBox="0 0 540 170" role="img" aria-label="With DMARC set to reject, the passing domain does not match yourcompany.com, so the email is rejected and you get a report."></svg><figcaption>With DMARC at reject: the domains don't match, so it's refused, and you're told.</figcaption></figure>
+  </div>
+  <div class="two">
+   <div class="panel"><h4>What the record looks like</h4><p class="small">A TXT record named _dmarc.yourcompany.com:</p><pre><code>v=DMARC1; p=reject; rua=mailto:dmarc@yourcompany.com</code></pre><p class="small">"rua" is where the daily reports go. Most businesses start at p=none, read the reports for a few weeks, then move up.</p></div>
+   <div class="panel"><h4>The reports are the hidden gift</h4><p>Every day, big mail providers send a summary of every server that sent email using your domain, and whether it passed. That's how you find the invoicing app nobody added to SPF, and how you'd learn someone tried to impersonate you last Tuesday.</p></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="together">
+ <div class="in">
+  <h2>How the three work together</h2>
+  <p>SPF and DKIM are two separate tests that don't depend on each other. DMARC runs no test of its own: it reads both results and asks one question. <b>Did at least one of them pass for yourcompany.com, the address Pat sees?</b> If yes, deliver. If no, follow your policy.</p>
+  <figure style="margin:20px 0"><svg id="tog" viewBox="0 0 760 250" role="img" aria-label="SPF and DKIM each check the message separately. DMARC asks whether either one passed for yourcompany.com. If yes, the email is delivered to Pat. If neither did, DMARC applies your policy: none, quarantine or reject."></svg><figcaption>Only one of SPF or DKIM needs to pass for your domain. DMARC decides what happens when neither does.</figcaption></figure>
+  <h3>Why have both SPF and DKIM?</h3>
+  <p>Each one covers the other's blind spots. Some of your legitimate mail will fail one of them, and DMARC only needs one to pass:</p>
+  <div class="scroll">
+  <table class="stack">
+   <thead><tr><th>What happens</th><th>SPF</th><th>DKIM</th><th>DMARC result</th></tr></thead>
+   <tbody>
+    <tr><td>You email Pat directly</td><td>Pass</td><td>Pass</td><td>Pass, delivered</td></tr>
+    <tr><td>Lakeside's spam filter forwards your email on to Pat's mailbox. It now arrives from the filter's server, which isn't on your list</td><td>Fail</td><td>Pass (the seal travels with the message)</td><td>Pass, delivered</td></tr>
+    <tr><td>Your invoicing app sends a bill but was never set up to sign with your DKIM key</td><td>Pass (it's on your list)</td><td>No seal</td><td>Pass, delivered</td></tr>
+    <tr><td>The scammer's server sends a fake invoice as you (SPF story)</td><td>Fail</td><td>No seal</td><td><span class="mark">Fail, rejected</span></td></tr>
+    <tr><td>The scammer uses their own domain, scam-mailer.net (DMARC story)</td><td>Pass, but for scam-mailer.net</td><td>Pass, but for scam-mailer.net</td><td><span class="mark">Fail, rejected</span>: neither passed for yourcompany.com</td></tr>
+   </tbody>
+  </table>
+  </div>
+  <h3>What each one relies on</h3>
+  <div class="trio">
+   <div><b>SPF</b><p>Works on its own, but only checks the hidden envelope address. Without DMARC, a failure is just a hint the receiver may ignore.</p></div>
+   <div><b>DKIM</b><p>Works on its own and survives forwarding. Without DMARC, a missing or broken seal is also just a hint.</p></div>
+   <div><b>DMARC</b><p>Can't work without the other two. With neither in place, every email you send fails DMARC, so set up SPF and DKIM first.</p></div>
+  </div>
+  <p style="margin-top:18px">None of the three helps with look-alike domains or a hacked mailbox (see below). Those need people and passwords, not DNS records.</p>
+ </div>
+</section>
+
+<section class="band alt" id="compare">
+ <div class="in">
+  <h2>Side by side</h2>
+  <p>Each record covers a gap the others leave. Protection is complete only with all three and DMARC set to quarantine or reject.</p>
+  <div class="scroll">
+  <table class="stack">
+   <thead><tr><th>Record</th><th>Plain name</th><th>What it checks</th><th>Stops</th><th>Doesn't stop on its own</th></tr></thead>
+   <tbody>
+    <tr><td>SPF</td><td>Guest list</td><td>Was it sent from a server you approved?</td><td>Fakes sent from random servers</td><td>Fakes that show your address but use another domain on the envelope</td></tr>
+    <tr><td>DKIM</td><td>Wax seal</td><td>Does it carry your valid signature, unchanged?</td><td>Forged or edited messages; keeps forwarded mail passing</td><td>Messages that simply carry no seal, or someone else's</td></tr>
+    <tr><td>DMARC</td><td>Instructions</td><td>Does the domain that passed match the From line? What should happen if not?</td><td>Exact-address spoofing, once at quarantine or reject; reports every attempt</td><td>Look-alike domains and hacked real mailboxes</td></tr>
+   </tbody>
+  </table>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="limits">
+ <div class="in">
+  <h2>What they don't stop</h2>
+  <p>These records protect your exact domain. They are one layer, not the whole wall.</p>
+  <div class="two">
+   <div class="panel"><h4>Look-alike domains</h4><p>An email from "yourc0mpany.com" or "yourcompany-billing.com" is a different domain, with its own records that can pass every check. Stopping these takes staff who pause before acting on payment changes, and a call-back rule using a known phone number.</p></div>
+   <div class="panel"><h4>A hacked real mailbox</h4><p>If a scammer steals an employee's password, their emails really do come from your server and pass all three checks. Multi-factor sign-in is the defense here.</p></div>
+  </div>
+  <p>Both gaps, along with the email records, are covered in the free AI-Era Cyber Risk Checkup.</p>
+ </div>
+</section>
+
+<section class="band alt" id="path">
+ <div class="in">
+  <h2>Getting to full protection takes a few weeks, not a project</h2>
+  <p>Each step is a small DNS change. The watch period makes sure your own legitimate email (invoicing, newsletters, the copier that scans to email) keeps flowing before anything gets blocked.</p>
+  <div class="steps" id="steps"></div>
+  <p class="small" style="margin-top:20px">Sources: <a href="https://support.google.com/mail/answer/81126?hl=en">Google email sender guidelines</a> · <a href="https://techcommunity.microsoft.com/blog/microsoftdefenderforoffice365blog/strengthening-email-ecosystem/4399730">Microsoft Outlook sender requirements</a> · <a href="https://www.nacha.org/news/fbis-ic3-finds-almost-85-billion-lost-business-email-compromise-last-three-years">FBI IC3 2024 figures via Nacha</a></p>
+ </div>
+</section>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const defs='<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>';
+const lines=(x,y,arr,o={})=>arr.map((t,i)=>`<text x="${x}" y="${y+i*17}" text-anchor="${o.a||'middle'}" font-size="${o.s||14}" font-weight="${i===0&&o.b?700:400}" fill="${o.f||'currentColor'}">${esc(t)}</text>`).join('');
+// node: [x,y,w,h,lines,style] style: '', 'hi' (yellow), 'soft'
+const box=(x,y,w,h,t,st)=>{
+ const fill=st==='hi'?'#ffe600':st==='soft'?'var(--plane)':'var(--bg)';
+ const ink=st==='hi'?'#111':'currentColor';
+ const ty=y+h/2-(t.length-1)*8.5+5;
+ return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="currentColor" stroke-width="1.5"/>`+lines(x+w/2,ty,t,{b:1,f:ink});
+};
+const arrow=(x1,y1,x2,y2,label,dash)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="currentColor" stroke-width="1.5" ${dash?'stroke-dasharray="5 4"':''} marker-end="url(#ah)"/>`+(label?lines((x1+x2)/2,Math.min(y1,y2)-8,[label],{s:12}):'');
+// three-step flow
+function flow(id,a,b,c,lab1,lab2,endStyle){
+ const el=document.getElementById(id);if(!el)return;
+ el.innerHTML=defs+box(5,45,140,80,a,'soft')+arrow(146,85,192,85,lab1)+box(195,30,150,110,b,'')+arrow(346,85,386,85,lab2)+box(390,45,145,80,c,endStyle);
+}
+// hero
+{
+ const el=document.getElementById('hero');
+ el.innerHTML=defs+
+ box(10,40,190,90,['You (real email)','Microsoft 365'],'soft')+
+ lines(105,150,['From: billing@','yourcompany.com'],{s:12})+
+ box(10,230,190,90,["Scammer's server",'203.0.113.7'],'soft')+
+ lines(105,340,['From: billing@','yourcompany.com'],{s:12})+
+ arrow(200,85,262,170,'')+arrow(200,275,262,230,'')+
+ `<rect x="265" y="110" width="180" height="180" fill="var(--bg)" stroke="currentColor" stroke-width="1.5"/>`+
+ lines(355,135,["Pat's mail server","Lakeside Dental"],{b:1})+
+ ['SPF','DKIM','DMARC'].map((t,i)=>`<rect x="285" y="${178+i*34}" width="140" height="26" fill="var(--plane)"/>`+lines(355,196+i*34,[t+' check'],{s:13})).join('')+
+ arrow(445,165,512,95,'passes')+arrow(445,235,512,305,'fails')+
+ box(515,55,115,80,["Pat's inbox",'Delivered'],'')+
+ box(515,265,115,80,['Rejected','Never seen'],'hi');
+}
+flow('spf0',["Scammer's server",'203.0.113.7'],["Lakeside's","mail server","No SPF list","to check"],["Pat's inbox",'Fake invoice','delivered'],'sends','delivers','');
+flow('spf1',["Scammer's server",'203.0.113.7'],["Checks SPF","Is 203.0.113.7","on your SPF list?","No"],['SPF fail','Junk or','rejected'],'sends','fails','hi');
+flow('dkim0',['Forged or edited','"new bank','details" email'],["Lakeside's","mail server","No seal","to check"],["Pat's inbox",'Edited email','delivered'],'in','delivers','');
+flow('dkim1',['Forged or edited','"new bank','details" email'],["Checks DKIM","Signature","missing or","broken"],['DKIM fail','Flagged as','not genuine'],'in','fails','hi');
+flow('dmarc0',['From: yourcompany.com','Envelope + seal:','scam-mailer.net'],["SPF pass","DKIM pass","(for","scam-mailer.net)"],["Pat's inbox",'Fake invoice','delivered'],'in','delivers','');
+flow('dmarc1',['From: yourcompany.com','Envelope + seal:','scam-mailer.net'],["DMARC check","scam-mailer.net","matches From?","No"],['Rejected','You get','a report'],'in','reject','hi');
+// together
+{
+ const el=document.getElementById('tog');
+ el.innerHTML=defs+
+ box(4,85,140,70,['Email','"From:','yourcompany.com"'],'soft')+
+ arrow(144,105,208,55,'')+arrow(144,135,208,185,'')+
+ box(210,20,170,70,['SPF check','From an approved','server?'],'')+
+ box(210,150,170,70,['DKIM check','Valid seal,','unchanged?'],'')+
+ arrow(380,55,438,105,'')+arrow(380,185,438,135,'')+
+ box(440,70,150,100,['DMARC','Did either pass','for yourcompany','.com?'],'')+
+ arrow(590,100,628,55,'yes')+arrow(590,140,628,190,'no')+
+ box(630,20,120,70,["Pat's inbox",'Delivered'],'')+
+ box(626,152,130,80,['Your policy','none / quarantine','/ reject'],'hi');
+}
+// steps
+const steps=[
+ ['Start','Find every service that sends email as you'],
+ ['Add SPF','List them all, end with -all or ~all'],
+ ['Turn on DKIM','Switch on signing in Microsoft 365 or Google'],
+ ['DMARC p=none','Watch the reports for 2 to 4 weeks'],
+ ['p=quarantine','Fakes go to junk; fix anything missed'],
+ ['p=reject','Fakes are refused. Fully protected']
+];
+document.getElementById('steps').innerHTML=steps.map(s=>`<div><b>${esc(s[0])}</b>${esc(s[1])}</div>`).join('');
+// animated scenarios. Every frame is worked out from the time t alone, so play, pause, scrub and replay all agree.
+const INK='#151515',RED='#d92d20',GRN='#16874a',YEL='#ffe600',PAPER='#ffffff';
+const plots={
+spf:[
+ {tab:['Without SPF','The scam works'],who:'bad',van:'Unknown sender',out:'scam',desk:1,board:{ask:'Who may deliver for you?',none:'No list',verdict:["Can't tell",'?']},
+  caps:['You are at your desk. Meanwhile, a scammer dresses up as you.','A fake invoice goes to Pat in your name. You have no idea.','The guard has no list to check.','So the fake gets in.','Pat pays the scammer. You only find out weeks later.']},
+ {tab:['With SPF','The scam is stopped'],who:'bad',van:'Unknown sender',out:'back',desk:1,board:{ask:'Is this van on your list?',rows:[['pill','Your list','Microsoft 365'],['pill','This van','Unknown']],sign:'x',verdict:['Not on the list','x']},
+  caps:['Same busy day at your desk. Same scammer, same disguise.','The same fake invoice goes to Pat. You still have no idea.','Now the guard has your list. Is this van on it?','Not on the list. Turned away.','Pat never sees it. Your day goes on as normal.']},
+ {tab:['Your real email','It gets through'],who:'you',van:'Microsoft 365',out:'paid',board:{ask:'Is this van on your list?',rows:[['pill','Your list','Microsoft 365'],['pill','This van','Microsoft 365']],sign:'ok',verdict:['On the list','ok']},
+  caps:['This time it really is you.','You send Pat a real invoice.','Is this van on your list?','Yes. Come on in.','Pat pays you.']}],
+dkim:[
+ {tab:['Without DKIM','The scam works'],who:'you',mid:1,out:'scam',board:{ask:'Was the letter changed?',none:'No seal',verdict:["Can't tell",'?']},
+  caps:['You send Pat a real invoice.','A scammer grabs it and swaps the bank account.','The guard has no seal to check.','So the fake gets in.','Pat pays the scammer.']},
+ {tab:['With DKIM','The change is caught'],who:'you',mid:1,seal:1,out:'caught',board:{ask:'Does the seal match?',rows:[['pill','Sealed as','you'],['pill','Now says','bad']],sign:'x',verdict:['Seal is broken','x']},
+  caps:['You send the invoice with your seal on it.','The scammer swaps the account, and the seal breaks.','The guard compares the seal with the letter.','They do not match. Caught.','The fake is exposed. DMARC, next, keeps it out.']},
+ {tab:['Your real email','It gets through'],who:'you',seal:1,out:'paid',board:{ask:'Does the seal match?',rows:[['pill','Sealed as','you'],['pill','Now says','you']],sign:'ok',verdict:['Seal is perfect','ok']},
+  caps:['You send the invoice with your seal on it.','Nobody touches it on the way.','The guard compares the seal with the letter.','They match. Come on in.','Pat pays you.']}],
+dmarc:[
+ {tab:['Without DMARC','The scam works'],who:'bad',tag:'bad',out:'scam',board:{ask:'SPF and DKIM: both pass',rows:[['face','Passed for','bad'],['none','Name on the letter','']],verdict:['Nobody compares','?']},
+  caps:['A smarter scammer: your name on the front, theirs hidden behind.','The fake invoice goes to Pat.','SPF and DKIM pass, but for the hidden name.','Nobody compares it with the name on the front.','Pat pays the scammer.']},
+ {tab:['With DMARC','The scam is stopped'],who:'bad',tag:'bad',out:'bin',report:1,board:{ask:'DMARC: same name?',rows:[['face','Passed for','bad'],['face','Name on the letter','you']],sign:'x',verdict:['Names differ','x']},
+  caps:['Same trick: your name on the front, theirs hidden behind.','The fake invoice goes to Pat.','Now the guard compares the two names.','They are different. Refused.','Pat never sees it, and you get a report.']},
+ {tab:['Your real email','It gets through'],who:'you',tag:'you',out:'paid',board:{ask:'DMARC: same name?',rows:[['face','Passed for','you'],['face','Name on the letter','you']],sign:'ok',verdict:['Names match','ok']},
+  caps:['This time both names are really yours.','You send Pat a real invoice.','The guard compares the two names.','They match. Come on in.','Pat pays you.']}]
+};
+const W=1300,H=560,GY=470,SX=112,MX=372,GX=560,BX=725,DX=893,PX=1180;
+const o=(c,w=4)=>`stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`,ln=o(INK);
+const tx=(x,y,s,z=20,w=500,f=INK,a='middle')=>`<text x="${x}" y="${y}" font-size="${z}" font-weight="${w}" fill="${f}" text-anchor="${a}">${esc(s)}</text>`;
+const mouths={happy:'M-13 12Q0 27 13 12Z',flat:'M-10 16H10',sad:'M-12 21Q0 8 12 21'};
+const mouth=(k,one)=>(one?[one]:['happy','flat','sad']).map(m=>`<path class="${one?'':k+'-'+m}" d="${mouths[m]}" fill="${m==='happy'?INK:'none'}" ${ln}/>`).join('');
+// heads, centred on 0,0 with radius 36
+const head=(k,fix)=>{
+ const eyes='<circle cx="-13" cy="-2" r="4.500"/><circle cx="13" cy="-2" r="4.500"/>';
+ if(k==='bad')return `<circle r="36" fill="${PAPER}" ${ln}/><path d="M-35 -13H35V8Q18 14 0 4Q-18 14 -35 8Z" fill="${RED}" ${ln}/><g fill="#fff">${eyes}</g>${mouth('bad',fix)}<path d="M-50 -22H50M-27 -24L-23 -56H23L27 -24Z" fill="${INK}" ${o(INK,7)}/><path d="M-26 -32H26" ${o(RED,7)}/>`;
+ if(k==='pat')return `<circle cy="-40" r="14" fill="${INK}"/><circle r="36" fill="${PAPER}" ${ln}/><path d="M-36 2Q-40 -38 0 -38T36 2Q28 -18 8 -21Q-16 -20 -36 2Z" fill="${INK}" ${ln}/><g fill="none" ${o(INK,3)}><circle cx="-13" cy="0" r="10"/><circle cx="13" cy="0" r="10"/></g><g fill="${INK}"><circle cx="-13" r="3.500"/><circle cx="13" r="3.500"/></g>${mouth('pat',fix)}`;
+ return `<circle r="36" fill="${PAPER}" ${ln}/><path d="M-35 -8Q-38 -40 2 -39Q36 -38 35 -8Q24 -22 12 -22Q-10 -14 -22 -24Q-30 -18 -35 -8Z" fill="${GRN}" ${ln}/><g fill="${INK}">${eyes}</g>${mouth('you',fix)}`;
+};
+const chip=(k,x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s})">${head(k,k==='bad'?'happy':'happy')}</g>`;
+const shirt={you:GRN,bad:'#2b2b2b',pat:YEL};
+const body=k=>`<path d="M-17 -44V-4M17 -44V-4" ${o(INK,20)}/><path d="M-40 -38V-84Q-40 -112 -14 -112H14Q40 -112 40 -84V-38Z" fill="${shirt[k]}" ${ln}/>`;
+const person=(c,k)=>`<g class="${c}">${body(k)}<g class="${c}-head"><g transform="translate(0 -148)">${head(k)}</g></g><path class="${c}-l" fill="none"/><path class="${c}-r" fill="none"/></g>`;
+const pill=(who,x,y,w=136)=>`<g transform="translate(${x} ${y})"><rect x="${-w/2}" y="-17" width="${w}" height="34" rx="17" fill="${who==='bad'||who==='Unknown'?RED:GRN}"/>${tx(0,6.500,who==='bad'?'PAY SCAMMER':who==='you'?'PAY YOU':who,17,700,'#fff')}</g>`;
+const dot=(k,x,y,r=16)=>k==='ok'?`<g transform="translate(${x} ${y})"><circle r="${r}" fill="${GRN}"/><path d="M${-r*.45} 0L${-r*.1} ${r*.38}L${r*.5} ${-r*.4}" fill="none" ${o('#fff',r/4)}/></g>`
+ :k==='x'?`<g transform="translate(${x} ${y})"><circle r="${r}" fill="${RED}"/><path d="M${-r*.4} ${-r*.4}L${r*.4} ${r*.4}M${r*.4} ${-r*.4}L${-r*.4} ${r*.4}" ${o('#fff',r/4)}/></g>`
+ :k==='?'?`<g transform="translate(${x} ${y})"><circle r="${r}" fill="${INK}"/>${tx(0,r*.45,'?',r*1.3,700,'#fff')}</g>`:'';
+const van=(c,s)=>`<g transform="scale(${s})"><path d="M-95 18V-42H48V18Z" fill="${c}" ${ln}/><path d="M48 18V-28H74Q90 -22 94 0V18Z" fill="#fff" ${ln}/><circle cx="-55" cy="20" r="15" fill="${INK}"/><circle cx="58" cy="20" r="15" fill="${INK}"/><circle cx="-55" cy="20" r="5" fill="#fff"/><circle cx="58" cy="20" r="5" fill="#fff"/></g>`;
+const bill='<rect x="-36" y="-20" width="72" height="40" rx="3" fill="#bfe8cd" stroke="#0d5a30" stroke-width="3.500"/><circle r="12" fill="#fff" stroke="#0d5a30" stroke-width="3"/><text y="6" font-size="18" font-weight="700" text-anchor="middle" fill="#0d5a30">$</text>';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ez=p=>p<.5?4*p*p*p:1-((-2*p+2)**3)/2;
+// value at time t from [time,value] keys, eased between keys
+const at=(t,k)=>{if(t<=k[0][0])return k[0][1];for(let i=1;i<k.length;i++)if(t<k[i][0]){const[a,v]=k[i-1],[b,z]=k[i];return v+(z-v)*ez((t-a)/(b-a))}return k[k.length-1][1]};
+const pop=(t,a,d=.45)=>{const p=clamp((t-a)/d,0,1);if(p===0)return 0;const q=p-1;return 1+2.7*q*q*q+1.7*q*q};
+function stage(root,key){
+ const list=plots[key],svg=root.querySelector('svg'),cap=root.querySelector('.cap'),pick=root.querySelector('.pick');
+ const play=root.querySelector('.play'),go=root.querySelector('.go'),bar=root.querySelector('input');
+ const calm=matchMedia('(prefers-reduced-motion:reduce)');
+ let n=0,t=0,run=false,last=0,raf=0,touched=false,E={},B={},vw=W,shown='';
+ pick.innerHTML=list.map((s,k)=>`<button type="button" data-k="${k}" class="${s.out==='scam'?'bad':'ok'}"><b>${esc(s.tab[0])}</b>${esc(s.tab[1])}</button>`).join('');
+ const q=c=>E[c]||(E[c]=svg.querySelector('.'+c));
+ const put=(c,x,y,s=1,r=0)=>q(c).setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r.toFixed(1)}) scale(${Math.max(s,.001).toFixed(3)})`);
+ const see=(c,v)=>q(c).setAttribute('opacity',clamp(+v||0,0,1).toFixed(2));
+ const mood=(k,m)=>{for(const f of['happy','flat','sad'])svg.querySelectorAll(`.${k}-${f}`).forEach(e=>e.setAttribute('opacity',f===m?1:0))};
+ const arm=(c,k,side,hx,hy)=>{const s=side==='l'?-1:1,x=34*s,y=-92,p=q(`${c}-${side}`),d=`M${x} ${y}Q${((x+hx)/2+14*s).toFixed(1)} ${((y+hy)/2+16).toFixed(1)} ${hx.toFixed(1)} ${hy.toFixed(1)}`;p.setAttribute('d',d)};
+ const armStyle=(c,k)=>{for(const s of'lr'){const p=q(`${c}-${s}`);p.setAttribute('stroke',k==='pat'?'#b89f00':k==='you'?'#0d5a30':INK);p.setAttribute('stroke-width',15);p.setAttribute('stroke-linecap','round')}};
+ function build(){
+  const s=list[n],b=s.board;E={};
+  const G=4.6+(s.mid?3.4:0),V=G+3.4,O=V+1.3,pass=s.out==='scam'||s.out==='paid',P=O+1.500,M=P+1.4,R=pass?M+1.900:O+1.500;
+  B={G,V,O,P,M,R,pass,end:R+2.6+(s.report?1.6:0)};
+  B.marks=[0,2.500,s.mid?G+.2:G,V,pass?M-.2:R];if(s.mid)B.marks[1]=3.1;
+  // still moments for people who prefer less motion
+  B.stills=[2.4,s.mid?6.2:G-.1,V-.1,pass?P-.1:V+.9,B.end];
+  const rows=(b.rows||[]).map(([kind,label,v],i)=>{
+   const y=86+i*58;
+   return `<g class="row${i}"><g transform="translate(155 ${y})"><rect x="-143" y="-25" width="286" height="50" fill="#efefe9"/>${tx(-130,7,label,19,500,INK,'start')+(kind==='pill'?pill(v,68,0):kind==='face'?chip(v,102,4,.5):dot('?',102,0))}</g></g>`}).join('');
+  const bad=s.who==='bad';
+  svg.innerHTML=`<g class="cam">
+  <rect x="${DX}" y="70" width="${W-DX-10}" height="${GY-70}" fill="#fff" ${ln}/><path d="M${DX-18} 70L${(DX+W-10)/2} 14L${W-2} 70Z" fill="${INK}" ${ln}/>${tx((DX+W-10)/2,56,'Lakeside Dental',20,700,'#fff')}
+  <rect x="1218" y="120" width="46" height="62" fill="#e6f0f5" ${o(INK,3)}/>
+  <rect x="${DX-8}" y="285" width="16" height="${GY-285}" fill="#f6f6f2"/>
+  <path d="M190 ${GY-4}H${DX}" ${o('#c9c9c2',5)} stroke-dasharray="1 16"/>
+  ${bad?person('from','bad'):person('from','you')}
+  ${bad?`<g class="mask"><path d="M0 34V74" ${o('#8a6a3a',8)}/>${head('you','happy')}<path d="M-36 0A36 36 0 1 0 36 0" fill="none" stroke="#8a6a3a" stroke-width="0"/></g>`:''}
+  <g class="midw">${s.mid?person('mid','bad'):''}</g>
+  <g class="mew">${s.report?person('me','you'):''}</g><g class="guard"><path d="M-24 -30V-4M24 -30V-4" ${o(INK,22)}/><rect x="-46" y="-118" width="92" height="84" rx="12" fill="#fff" ${ln}/><path d="M0 -176V-196" ${ln}/><circle cy="-200" r="7" fill="${YEL}" ${ln}/><rect x="-44" y="-176" width="88" height="56" rx="14" fill="${INK}" ${ln}/><g class="eyes" fill="${YEL}"><circle cx="-17" cy="-149" r="8"/><circle cx="17" cy="-149" r="8"/></g><path d="M0 -106L22 -98V-78Q18 -60 0 -52Q-18 -60 -22 -78V-98Z" fill="${YEL}" ${ln}/><path class="guard-l" fill="none"/><path class="guard-r" fill="none"/></g>
+  <g class="patw">${person('pat','pat')}</g>
+  <g class="bub"><circle cx="70" cy="62" r="6" fill="#fff" ${o(INK,3)}/><circle cx="58" cy="50" r="9" fill="#fff" ${o(INK,3)}/><rect x="-78" y="-46" width="156" height="88" rx="40" fill="#fff" ${ln}/>${chip('you',-32,4,.62)}${dot('ok',36,0,22)}</g>
+  <g class="bin"><path d="M-44 -84H44L36 0H-36Z" fill="#fff" ${ln}/><path d="M-52 -86H52M-16 -66L-13 -16M16 -66L13 -16M0 -66V-16" ${ln}/></g>
+  ${s.van?`<g class="van">${van(bad?RED:GRN,1)}${tx(-24,-6,s.van,15.500,700,'#fff')}</g>`:''}
+  <g class="mail"><g class="tag">${s.tag?`<path d="M36 34L52 62" ${o(INK,3)}/><rect x="26" y="56" width="74" height="50" rx="6" fill="${s.tag==='bad'?'#fbd5d1':'#d3efdd'}" stroke="${s.tag==='bad'?RED:GRN}" stroke-width="4"/>${chip(s.tag,63,86,.42)}`:''}</g>
+   <rect class="sheet" x="-82" y="-58" width="164" height="112" rx="4" fill="#fff" stroke-width="6"/>
+   ${chip('you',-50,-23,.58)}${tx(-20,-29,'From',16,500,INK,'start')}${tx(-20,-7,'You',22,700,INK,'start')}
+   <g class="pay1">${pill('you',0,30)}</g><g class="pay2">${pill('bad',0,30)}</g>
+   <g class="seal"><g class="s1"><path d="M0 -24A24 24 0 0 0 0 24L-5 8L5 0L-4 -9Z" fill="${YEL}" ${ln}/></g><g class="s2"><path d="M0 -24A24 24 0 0 1 0 24L-5 8L5 0L-4 -9Z" fill="${YEL}" ${ln}/></g><g class="star"><circle r="24" fill="${YEL}" ${ln}/><path d="M-10 0L-3 8L11 -8" fill="none" ${o(INK,5)}/></g></g>
+   <g class="no"><g transform="rotate(-12)"><rect x="-74" y="-25" width="148" height="50" fill="#fff" stroke="${RED}" stroke-width="6"/>${tx(0,11,s.out==='bin'?'REFUSED':'FAKE',30,700,RED)}</g></g></g>
+  <g class="door"><rect x="${DX-9}" y="285" width="18" height="${GY-285}" fill="${INK}"/></g><circle class="lamp" cx="${DX}" cy="262" r="13" ${ln}/>
+  <rect y="${GY}" width="${W}" height="${H-GY}" fill="${INK}"/>
+  ${tx(SX,GY+48,bad?'Scammer':'You',24,700,bad?'#ff9a90':'#8fe0b0')}${s.mid?`<g class="midl">${tx(MX,GY+48,'Scammer',24,700,'#ff9a90')}</g>`:''}${s.report?`<g class="mel">${tx(300,GY+48,'You',24,700,'#8fe0b0')}</g>`:''}${tx(BX,GY+48,"Pat's mail server",24,700,'#fff')}${tx(PX-40,GY+48,'Pat, your customer',24,700,YEL)}
+  <g class="board"><path d="M-10 226L0 252L24 226Z" fill="#fff" ${ln}/><rect x="-155" y="0" width="310" height="228" rx="8" fill="#fff" ${ln}/><path d="M-12 224H26" stroke="#fff" stroke-width="7"/>${tx(0,36,b.ask,21,700)}
+   ${b.none?`<g class="row0"><rect x="-143" y="56" width="286" height="112" fill="#efefe9"/>${tx(0,124,b.none,38,700)}</g><g class="row1"></g>`:`<g transform="translate(-155 0)">${rows}</g>`}
+   <g class="sign">${b.sign?`<g transform="translate(${b.rows[0][0]==='pill'?-30:64} 0)"><circle cy="115" r="21" fill="#fff" ${ln}/>${b.sign==='ok'?`<path d="M-10 109H10M-10 121H10" ${o(GRN,5)}/>`:`<path d="M-10 109H10M-10 121H10M7 101L-7 129" ${o(RED,5)}/>`}</g>`:''}</g>
+   <g class="verd"><rect x="-155" y="178" width="310" height="50" fill="${b.verdict[1]==='x'?RED:b.verdict[1]==='ok'?GRN:'#6b6b64'}" ${ln}/>${tx(b.verdict[1]==='?'?0:14,211,b.verdict[0],24,700,'#fff')}${b.verdict[1]==='?'?'':`<g transform="translate(-122 203)"><circle r="17" fill="#fff"/>${b.verdict[1]==='x'?`<path d="M-7 -7L7 7M7 -7L-7 7" ${o(RED,5)}/>`:`<path d="M-8 0L-2 7L9 -7" fill="none" ${o(GRN,5)}/>`}</g>`}</g></g>
+  ${[0,1,2].map(i=>`<g class="bill${i}">${bill}</g>`).join('')}<g class="sum">${tx(0,0,s.out==='scam'?'$4,860 stolen':'+$4,860',30,700,s.out==='scam'?RED:'#0d5a30').replace('<text','<text stroke="#f6f6f2" stroke-width="8" paint-order="stroke"')}</g>
+  <g class="rep"><rect x="-56" y="-38" width="112" height="76" rx="4" fill="#fff" ${ln}/>${tx(0,-10,'REPORT',19,700)}<path d="M-40 6H40M-40 20H10" ${o('#9a9a92',5)}/></g>
+  </g>
+  ${s.desk?`<g class="desk"><rect x="0" y="0" width="240" height="160" rx="8" fill="#fff" ${ln}/>${tx(120,28,'Meanwhile, at your office',17,700)}<rect x="112" y="122" width="118" height="9" fill="${INK}"/><path d="M128 131V156M214 131V156" ${o(INK,4)}/><rect x="150" y="84" width="58" height="38" rx="3" fill="#e6f0f5" ${o(INK,3)}/><path d="M158 96H192M158 106H182" ${o('#9a9a92',3)}/><path d="M38 160V124Q38 104 58 104H80Q100 104 100 124V160Z" fill="${GRN}" ${ln}/><g transform="translate(69 74) scale(.6)">${head('you','happy')}</g><path class="darm" fill="none" ${o('#0d5a30',9)}/><g class="mug"><path d="M7 -6Q15 -6 15 0Q15 6 7 6" fill="none" ${o(INK,3)}/><rect x="-9" y="-11" width="18" height="20" rx="3" fill="${YEL}" ${o(INK,3)}/></g><g class="dq"><circle cx="112" cy="58" r="15" fill="${INK}"/>${tx(112,66,'?',22,700,'#fff')}</g></g>`:''}
+  <g class="end"><g transform="rotate(-3)"><rect x="-210" y="-62" width="420" height="124" fill="${s.out==='scam'?RED:GRN}" stroke="#fff" stroke-width="8"/><rect x="-214" y="-66" width="428" height="132" fill="none" stroke="${INK}" stroke-width="4"/>${tx(0,0,{scam:'SCAM WORKED',back:'SCAM BLOCKED',bin:'SCAM BLOCKED',caught:'FAKE CAUGHT',paid:'YOU GET PAID'}[s.out],44,700,'#fff')}${tx(0,38,{scam:'Your payment is gone',back:'Pat never sees the fake',bin:'Refused, and you get a report',caught:'The broken seal gave it away',paid:'Real email, safely delivered'}[s.out],23,500,'#fff')}</g></g>`;
+  armStyle('from',s.who);if(s.mid)armStyle('mid','bad');armStyle('pat','pat');if(s.report)armStyle('me','you');
+  for(const a of['guard-l','guard-r']){q(a).setAttribute('stroke',INK);q(a).setAttribute('stroke-width',12);q(a).setAttribute('stroke-linecap','round')}
+  bar.max=B.end;size();
+ }
+ function size(){const w=svg.clientWidth||900;vw=clamp(w/.64,560,W);svg.setAttribute('viewBox',`0 0 ${vw.toFixed(0)} ${H}`);svg.style.height=(w*H/vw).toFixed(0)+'px'}
+ function draw(){
+  const s=list[n],b=s.board,{G,V,O,P,M,R,pass}=B,bad=s.who==='bad',scam=s.out==='scam',breathe=Math.sin(t*3)*1.500;
+  const start=275,sy=s.van?345:s.tag?345:385,ret=s.out==='back';
+  const winX=s.mid&&scam?MX:SX;
+  // camera: only moves when the whole scene doesn't fit
+  const cam=pass?[[2.600,260],[s.mid?3.8:G,s.mid?MX:690],...(s.mid?[[6.2,MX],[G,690]]:[]),[O+.2,690],[P,1060],[M+.2,1060],[M+1.6,winX+120]]
+   :[[2.600,260],[s.mid?3.8:G,s.mid?MX:690],...(s.mid?[[6.2,MX],[G,690]]:[]),...(ret?[[O,690],[R,280]]:s.report?[[R+1,690],[R+1.900,290]]:[])];
+  q('cam').setAttribute('transform',`translate(${(-clamp(at(t,cam)-vw/2,0,W-vw)).toFixed(1)} 0)`);
+  // sender
+  put('from',SX,GY);q('from-head').setAttribute('transform',`translate(0 ${breathe.toFixed(1)})`);
+  const won=t>M+1.500,lost=!pass&&t>V+.3;
+  const push=at(t,[[1.5,0],[2,1],[3,1],[3.600,0]]),cheer=pass&&(bad===scam)&&won?1:0;
+  const wave=cheer?Math.sin(t*12)*8:0;
+  if(bad){
+   const m=at(t,[[.8,0],[1.5,1],...(lost||pass?[[pass?M+.9:V+.3,1],[pass?M+1.4:V+.9,0]]:[])]);
+   put('mask',SX-56+56*m,GY-92-56*m+breathe*m,1,(m-1)*16);
+   arm('from','bad','r',cheer?62:46+push*36,cheer?-170+wave:-46-push*38);
+  }else arm('from','you','r',cheer?60:46+push*36,cheer?-165+wave:-46-push*38);
+  arm('from',s.who,'l',cheer?-60:-48,cheer?-165-wave:-46);
+  mood(bad?'bad':'you',bad?(lost?'sad':'happy'):(scam&&won?'sad':'happy'));
+  if(s.mid){
+   const up=at(t,[[2.900,250],[3.700,0]]);put('midw',0,up);put('mid',MX,GY);q('mid-head').setAttribute('transform',`translate(0 ${breathe.toFixed(1)})`);
+   see('midl',at(t,[[3.200,0],[3.600,1]]));
+   const grab=at(t,[[3.600,0],[4.100,1],[6,1],[6.500,0]]),yay=scam&&won;
+   arm('mid','bad','l',yay?-62:-46-grab*40,yay?-170+wave:-46-grab*36);arm('mid','bad','r',yay?62:46+grab*40,yay?-170+Math.sin(t*12)*8:-46-grab*36);
+   mood('bad',lost?'sad':'happy');
+  }
+  // letter
+  const inX=1020,binX=440,keys=[[2.500,start],...(s.mid?[[3.900,MX],[6.200,MX]]:[]),[G,GX],[O,GX]];
+  let mx=at(t,[...keys,...(pass?[[P,inX]]:ret?[[R,300]]:s.out==='bin'?[[O+.9,binX]]:[])]);
+  let my=at(t,[[2.500,sy],[O,sy],[O+.5,pass&&!s.tag?385:sy]]);
+  let ms=pop(t,1.3)*at(t,[[2,1.25],[2.700,1]]),mr=0;
+  if(s.mid)ms*=at(t,[[3.900,1],[4.300,1.12],[5.900,1.12],[6.300,1]]),my-=at(t,[[3.900,0],[4.300,-8],[5.900,-8],[6.300,0]]);
+  if(s.out==='bin'){const p=clamp((t-O)/.9,0,1);my-=Math.sin(p*Math.PI)*110;my+=p*10;ms*=1-.7*p;mr=-p*28}
+  if(t<2.500)mx-=0;
+  put('mail',mx,my+(t>2.600&&t<G?Math.sin(t*14)*2:0),ms,mr);
+  see('mail',s.out==='bin'?at(t,[[O+.8,1],[O+1.1,0]]):1);
+  const swap=s.mid?clamp((t-4.700)/.5,0,1):0,fake=bad||swap>.5;
+  q('sheet').setAttribute('stroke',fake?RED:GRN);
+  q('pay1').setAttribute('transform',`translate(0 ${(30*(1-Math.max(0,1-swap*2))).toFixed(1)}) scale(1 ${Math.max(.001,1-swap*2).toFixed(3)})`);see('pay1',!bad&&swap<.5);
+  const s2=bad?1:clamp(swap*2-1,0,1);q('pay2').setAttribute('transform',`translate(0 ${(30*(1-s2)).toFixed(1)}) scale(1 ${Math.max(.001,s2).toFixed(3)})`);see('pay2',bad||swap>=.5);
+  // seal: stamped on, then cracked by the edit
+  const on=s.seal?at(t,[[1.900,0],[2.200,1]]):0,crack=s.mid&&s.seal?at(t,[[5.100,0],[5.400,1]]):0;
+  put('seal',74,46,on?3-2*on:0.001);see('seal',on);put('s1',-crack*9,crack*5,1,-crack*16);put('s2',crack*9,-crack*2,1,crack*16);see('star',1-crack);
+  see('tag',s.tag?at(t,[[1.700,0],[2,1]]):0);
+  see('no',!pass&&t>V+.35);put('no',0,0,!pass?at(t,[[V+.35,2.2],[V+.6,1]]):1);
+  if(s.van){const vx=at(t,[[0,start],...keys.slice(0,1),[G,GX],[O,GX],...(ret?[[R,300]]:[])]);put('van',vx,GY-34+(t>2.600&&t<G?Math.sin(t*20)*1.500:0),pop(t,.2));}
+  // guard, board, door
+  put('guard',BX,GY);const bo=pop(t,G+.1),gone=at(t,[[pass?P-.2:R+.1,1],[pass?P+.1:R+.4,0]]);
+  put('board',BX,16+232*(1-bo),bo);see('board',gone);
+  const blink=(t%3.1)<.12?.15:1;q('eyes').setAttribute('transform',`translate(${t>G&&t<V?-7:0} ${(-149*(1-blink)).toFixed(1)}) scale(1 ${blink})`);
+  const stop=at(t,[[V+.1,0],[V+.5,pass?0:1],[R,pass?0:1]]),shrug=b.verdict[1]==='?'?at(t,[[V,0],[V+.3,1],[O+.2,1],[O+.6,0]]):0;
+  arm('guard','g','l',-56-stop*24-shrug*18,-56-stop*52-shrug*44);arm('guard','g','r',56+shrug*18,-56-shrug*44);
+  put('row0',0,0,1);see('row0',at(t,[[G+.5,0],[G+.8,1]]));see('row1',at(t,[[G+1.200,0],[G+1.500,1]]));
+  const sg=pop(t,G+2.300);put('sign',0,115*(1-sg),sg);const vd=pop(t,V);put('verd',0,203*(1-vd),vd);see('verd',vd);
+  const open=pass?at(t,[[O-.5,0],[O,1],[P,1],[P+.5,0]]):0;put('door',0,-open*172);q('door').style.display=open>.98?'none':'';
+  q('lamp').setAttribute('fill',t<V?'#d8d8d4':pass?(scam?YEL:GRN):RED);
+  // Pat
+  put('patw',0,0);put('pat',PX,GY);q('pat-head').setAttribute('transform',`translate(0 ${breathe.toFixed(1)})`);
+  const take=pass?at(t,[[P-.3,0],[P,1],[M+.4,1],[M+.8,0]]):0;arm('pat','pat','l',-48-take*36,-46-take*30);arm('pat','pat','r',48,-46);
+  mood('pat',pass?(t<P?'flat':scam&&t>M+1.900?'sad':'happy'):t>V?'happy':'flat');
+  const bb=pass?pop(t,P+.1)*at(t,[[M+.1,1],[M+.4,0]]):0;put('bub',PX-82,190,bb);see('bub',bb>0);
+  see('bin',s.out==='bin'?at(t,[[V,0],[V+.4,1]]):0);put('bin',440,GY-2);
+  // money
+  for(let i=0;i<3;i++){const p=pass?clamp((t-M-i*.18)/1.4,0,1):0,e=ez(p);put('bill'+i,PX-70+(winX+74-PX+70+i*9)*e,390-Math.sin(e*Math.PI)*250+(i*-13+40)*e,1,-8+e*(i*6));see('bill'+i,p>0)}
+  const sm=pass?pop(t,M+1.700):0;put('sum',winX+30,GY-248,sm);
+  if(s.report){put('mew',0,at(t,[[R+.2,250],[R+1,0]]));put('me',300,GY);arm('me','you','l',-48,-46);arm('me','you','r',at(t,[[R+1.2,46],[R+1.9,62]]),at(t,[[R+1.2,-46],[R+1.9,-92]]));mood('you','happy');see('mel',at(t,[[R+.4,0],[R+.9,1]]))}
+  const rp=s.report?at(t,[[R+.9,0],[R+2,1]]):0;put('rep',BX-(BX-398)*rp,360-Math.sin(rp*Math.PI)*120,1);see('rep',s.report&&t>R+.9);
+  const en=pop(t,R+(s.report?2.1:.2),.5);put('end',vw/2,104,en*Math.min(1,vw/760+.25));see('end',en>0);
+  // you, at your own desk, unaware: a corner scene that stays on screen while the scam plays out
+  if(s.desk){const cy=(t%4)/4,lf=cy<.2?ez(cy/.2):cy<.45?1:cy<.65?1-ez((cy-.45)/.2):0,mx2=128-44*lf,my2=113-27*lf;put('mug',mx2,my2,1,-lf*20);q('darm').setAttribute('d',`M90 116Q${(mx2/2+60).toFixed(1)} ${(my2/2+72).toFixed(1)} ${(mx2-8).toFixed(1)} ${(my2+4).toFixed(1)}`);const busy=vw<760&&((bo>0&&gone>0)||en>0);put('desk',14,14,1);see('desk',busy?0:1);see('dq',s.out==='scam'&&t>M+1.9)}
+  // caption and controls
+  let c=0;B.marks.forEach((m,i)=>{if(t>=m-.001)c=i});
+  if(shown!==n+'-'+c){shown=n+'-'+c;cap.textContent=s.caps[c]}
+  bar.value=t;bar.setAttribute('aria-valuetext',s.caps[c]);
+  const done=t>=B.end-.01;const lab=run?'Pause':done?'Replay':'Play';if(play.textContent!==lab)play.textContent=lab;
+  const nx=list[(n+1)%list.length];go.hidden=!done;if(done)go.textContent=n<2?`Next: ${nx.tab[0].toLowerCase().replace(key,key.toUpperCase())}`:'Start over';
+ }
+ function tick(now){
+  if(!run)return;
+  if(calm.matches){t=B.stills.find(v=>v>t+.05)??B.end;if(t>=B.end)run=false;draw();if(run)raf=setTimeout(()=>tick(0),3200);return}
+  t=Math.min(B.end,t+Math.min(.1,(now-last)/1000));last=now;if(t>=B.end)run=false;draw();if(run)raf=requestAnimationFrame(tick);
+ }
+ const halt=()=>{run=false;cancelAnimationFrame(raf);clearTimeout(raf);draw()};
+ const start=()=>{if(run)return;if(t>=B.end-.01)t=0;run=true;last=performance.now();calm.matches?tick(0):raf=requestAnimationFrame(tick);draw()};
+ const choose=k=>{touched=true;halt();n=k;t=0;shown='';build();pressed();draw();start()};
+ const pressed=()=>pick.querySelectorAll('button').forEach((b,k)=>b.setAttribute('aria-pressed',k===n));
+ pick.addEventListener('click',e=>{const b=e.target.closest('button');if(b)choose(+b.dataset.k)});
+ play.addEventListener('click',()=>{touched=true;run?halt():start()});
+ go.addEventListener('click',()=>{choose((n+1)%list.length);play.focus({preventScroll:true})});
+ bar.addEventListener('input',()=>{const v=+bar.value;touched=true;halt();t=v;draw()});
+ build();pressed();t=2.4;draw();
+ const sizes=new ResizeObserver(()=>{size();draw()});sizes.observe(root);
+ const seen=new IntersectionObserver(es=>{
+  const on=es[es.length-1].isIntersecting;
+  if(on&&!touched&&!run&&!calm.matches&&t<B.end-.01){if(t===2.4)t=0;start()}
+  else if(!on&&run)halt();
+ },{threshold:.6});seen.observe(svg);
+ root.seek=(k,v)=>{touched=true;halt();n=k;shown='';build();pressed();t=v==='end'?B.end:v;draw();return B};
+}
+document.querySelectorAll('.anim').forEach(el=>stage(el,el.dataset.a));
+}
+</script>
+</body>
+</html>

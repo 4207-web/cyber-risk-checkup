@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Assessor portal | Cyber Risk Checkup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top noprint">
+  <a class="brand" href="#">Cyber Risk Checkup <span>Assessor portal</span></a>
+  <div class="tb">
+    <span id="conn" class="conn"></span>
+    <button class="b ghost" id="settingsBtn" type="button">Connection</button>
+  </div>
+</header>
+<main id="app"><p class="muted">Loading…</p></main>
+<dialog id="settings">
+  <form method="dialog" id="connForm">
+    <h2>Connect to your private data repo</h2>
+    <p class="muted">Assessments and the checklist rules live in a private GitHub repo. Create a fine-grained token that can reach only that repo, with <b>Contents: Read and write</b>. The token stays in this browser and is sent only to api.github.com.</p>
+    <label>GitHub owner<input name="owner" required value="4207-web"></label>
+    <label>Data repo<input name="repo" required value="cyber-risk-checkup-data"></label>
+    <label>Token<input name="token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+    <p class="muted"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a token</a> · Repository access: Only select repositories → the data repo · Permissions: Contents read and write.</p>
+    <p id="connMsg" role="status"></p>
+    <div class="row">
+      <button class="b" value="connect" id="connectBtn">Connect</button>
+      <button class="b ghost" value="disconnect" id="disconnectBtn" type="button">Sign out</button>
+      <button class="b ghost" value="cancel" formnovalidate>Close</button>
+    </div>
+    <hr>
+    <h3>Working without GitHub</h3>
+    <p class="muted">Everything also saves on this device. To use the portal offline on a new computer, open the rules file (rules/rules.json from the data repo).</p>
+    <div class="row">
+      <label class="b ghost file">Open rules file<input type="file" id="rulesFile" accept=".json,application/json" hidden></label>
+      <button class="b ghost" type="button" id="dlRules">Download current rules file</button>
+    </div>
+  </form>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
