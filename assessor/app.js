@@ -33,11 +33,13 @@ const b64e = s => { const u = new TextEncoder().encode(s); let b = ''; for (let 
 const b64d = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g,'')), c => c.charCodeAt(0)));
 async function gh(path, opt = {}) {
   if (!CONN || !CONN.token) throw new Error('Not connected');
-  const r = await fetch(`https://api.github.com/repos/${encodeURIComponent(CONN.owner)}/${encodeURIComponent(CONN.repo)}/${path}`, {
+  const url = `https://api.github.com/repos/${encodeURIComponent(CONN.owner)}/${encodeURIComponent(CONN.repo)}` + (path ? '/' + path : '');
+  let r;
+  try { r = await fetch(url, {
     method: opt.method || 'GET', cache: 'no-store', keepalive: !!opt.keepalive,
     headers: Object.assign({Accept:'application/vnd.github+json', Authorization:'Bearer ' + CONN.token, 'X-GitHub-Api-Version':'2022-11-28'}, opt.body ? {'Content-Type':'application/json'} : {}),
     body: opt.body ? JSON.stringify(opt.body) : undefined
-  });
+  }); } catch (e) { throw new Error('Could not reach GitHub. Check your internet connection and try again.'); }
   if (r.status === 404 && !opt.body) return null;
   if (!r.ok) { const j = await r.json().catch(() => ({})); const e = new Error(j.message || ('GitHub error ' + r.status)); e.status = r.status; throw e; }
   return r.status === 204 ? {} : r.json();
