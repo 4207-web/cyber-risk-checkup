@@ -191,11 +191,12 @@ function compute(a) {
   });
   // Completeness check (Scorecard D1:E9)
   const ins = rows.filter(r => r.inScope);
-  const intakeBlank = RULES.intake.filter(f => !String((a.intake || {})[f.key] || '').trim()).length + RULES.documents.filter(d => !(a.docs || {})[d.key]).length;
+  const intakeMissing = RULES.intake.filter(f => !f.optional && !String((a.intake || {})[f.key] || '').trim()).map(f => f.label).concat(RULES.documents.filter(d => !(a.docs || {})[d.key]).map(d => 'Document status: ' + d.doc.split(':')[0]));
+  const intakeBlank = intakeMissing.length;
   const comp = [
     ['Rows without a rating', ins.filter(r => !r.v.rating).length],
     ['Rows without evidence status', ins.filter(r => !r.v.evStatus).length],
-    ['Rows without evidence', ins.filter(r => !String(r.v.evidence || '').trim()).length],
+    ['Rows without evidence', ins.filter(r => !hasEvidence(r)).length],
     ['Open checks without a Fix ID', rows.filter(r => r.score > 0 && !r.c.fixId).length],
     ['Met without required verification', ins.filter(r => r.v.rating === 'Met' && (r.c.method === 'Tech check' || r.c.method === 'Document') && r.v.evStatus !== 'Verified').length],
     ['N/A used where not allowed', ins.filter(r => r.v.rating === 'N/A' && !RULES.naAllowed.includes(r.c.id)).length],
@@ -205,7 +206,7 @@ function compute(a) {
   const working = rows.filter(r => r.inScope && r.v.rating === 'Met' && (r.c.weight === 'Critical' || r.c.weight === 'High')).map(r => r.c.check);
   const cantVerify = rows.filter(r => r.inScope && (r.v.rating === 'Partial' || r.v.rating === 'Not met') && (r.v.evStatus === 'Told only' || r.v.evStatus === 'Not collected'));
   const rated = ins.filter(r => r.v.rating).length;
-  return {tier, rows, areas, overall, fixes: fx, comp, compOk: tier && comp.every(x => x[1] === 0), working, cantVerify,
+  return {tier, rows, areas, overall, fixes: fx, comp, intakeMissing, compOk: tier && comp.every(x => x[1] === 0), working, cantVerify,
     progress: ins.length ? rated / ins.length : 0, rated, inScopeCount: ins.length};
 }
 
@@ -233,7 +234,7 @@ function route() {
     const [, id, t] = h.split('/');
     const a = loadLocal(id);
     if (!a) { location.hash = ''; return; }
-    if (!A || A.id !== id) { A = a; }
+    if (!A || A.id !== id || (A.updatedAt || '') < (a.updatedAt || '')) { A = migrate(a); }
     tab = t || tab || 'intake';
     return renderAssessment();
   }
@@ -241,6 +242,11 @@ function route() {
   renderList();
 }
 addEventListener('hashchange', route);
+addEventListener('storage', e => {
+  if (!e.key || !A || e.key !== 'crc.a.' + A.id || !e.newValue) return;
+  A = JSON.parse(e.newValue); renderAssessment();
+});
+addEventListener('focus', () => { if (A && (tab === 'score' || tab === 'report')) { const a = loadLocal(A.id); if (a && a.updatedAt > A.updatedAt) A = a; renderAssessment(); } });
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && A && INDEX[A.id] && INDEX[A.id].dirty) { clearTimeout(pushTimer); const s = JSON.stringify(loadLocal(A.id)); push(A.id, s.length < 60000); } });
 
 function renderNoRules() {
@@ -324,6 +330,14 @@ async function loadFile(f) {
 }
 
 /* ---------- Assessment ---------- */
+function migrate(a) {
+  const i = a.intake = a.intake || {};
+  const move = (from, to) => { if (i[from] && !i[to]) i[to] = i[from]; delete i[from]; };
+  move('r5', 'r5n'); move('r6', 'r6a'); move('r16', 'r16i');
+  return a;
+}
+const extraText = (c, v) => (c.fields || []).map(f => (v.extra || {})[f.key] ? `${f.label}: ${v.extra[f.key]}` : '').filter(Boolean);
+const hasEvidence = r => !!String(r.v.evidence || '').trim() || extraText(r.c, r.v).length > 0;
 function renderAssessment() {
   const c = compute(A);
   const sess = s => { const rs = c.rows.filter(r => r.c.session === s && r.inScope !== false); return `${rs.filter(r => r.v.rating).length}/${rs.length}`; };
@@ -342,7 +356,7 @@ function renderAssessment() {
   <p class="save noprint" id="saveState"></p>
   <nav class="tabs noprint" role="tablist">${tabs.map(([k, l, n]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${esc(l)}${n ? `<small>${n}</small>` : ''}</button>`).join('')}</nav>
   <div id="pane" class="${tab === 'report' ? 'printable' : ''}"></div>`;
-  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { location.hash = `a/${A.id}/${b.dataset.tab}`; });
+  document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { const h = `a/${A.id}/${b.dataset.tab}`; if (location.hash.slice(1) === h) route(); else location.hash = h; });
   $('#fileBtn').onclick = () => saveFile(A);
   $('#xlsBtn').onclick = exportExcel;
   if ($('#pushBtn')) $('#pushBtn').onclick = () => { clearTimeout(pushTimer); INDEX[A.id].dirty = true; push(A.id); };
@@ -359,10 +373,10 @@ function renderIntake(pane, c, frozen) {
   pane.innerHTML = `<fieldset ${frozen ? 'disabled' : ''}>
   <div class="card"><h2>Client intake</h2><p class="muted">Fill every answer before the first interview. Write "None" rather than leaving a blank. Enter the staff count first: it sets the size tier and which checks are in scope.</p>
   ${RULES.intake.map(f => `<label>${esc(f.label)} <small class="muted" style="font-weight:400">${esc(f.why)}</small>
-    ${f.key === 'r4' ? `<input data-in="${f.key}" inputmode="numeric" value="${esc(A.intake[f.key])}">` : `<input data-in="${f.key}" value="${esc(A.intake[f.key])}">`}</label>`).join('')}
+    ${f.optional ? '' : ''}${f.key === 'r4' ? `<input data-in="${f.key}" inputmode="numeric" value="${esc(A.intake[f.key])}">` : `<input data-in="${f.key}" value="${esc(A.intake[f.key])}">`}</label>`).join('')}
   <p id="tierNote" class="note">${c.tier ? `Size tier: <b>${c.tier}</b> (Small 1 to 10, Medium 11 to 50, Larger 51+).${c.tier === 'Small' ? ' GV-05, GV-06, PR-15, RS-05 and RC-05 are not assessed.' : ''}` : 'Size tier appears once the staff count is entered.'}</p>
   </div>
-  <div class="card"><h2>Document request</h2><p class="muted">Send with the intake form; mark each one before the interview.</p>
+  <div class="card"><h2>Document request</h2><p class="muted">Send with the intake form; mark each one before the interview.</p>${RULES.docsNote ? `<p class="note">${esc(RULES.docsNote)}</p>` : ''}
   <div class="scroll"><table><thead><tr><th>Document</th><th>Used for</th><th>Status</th></tr></thead><tbody>
   ${RULES.documents.map(d => `<tr><td>${esc(d.doc)}</td><td>${esc(d.usedFor)}</td><td><select data-doc="${d.key}"><option value=""></option>${RULES.docStatuses.map(s => `<option ${A.docs[d.key] === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></td></tr>`).join('')}
   </tbody></table></div></div></fieldset>`;
@@ -401,13 +415,15 @@ function checkCard(r, tier, frozen) {
     <p class="sizerule ${hit ? 'hit' : ''}"><b>Size rule:</b> ${esc(c.sizeRule)}${hit ? ` <b>(applies: ${tier})</b>` : ''}</p>
     <p class="sizerule"><b>Evidence to capture:</b> ${esc(c.evidenceToCapture)}</p>
     ${docs.length ? `<p class="sizerule"><b>Documents:</b> ${docs.join(' · ')}</p>` : ''}
-    ${tools.length ? `<p class="sizerule"><b>Tools:</b> ${tools.map(t => t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.tool)}</a>` : esc(t.tool)).join(' · ')}</p>` : ''}
+    ${tools.length ? `<p class="sizerule"><b>Tools:</b> ${tools.map(t => t.links ? t.links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join(' · ') : t.url ? `<a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.tool)}</a>` : esc(t.tool)).join(' · ')}</p>` : ''}
   </details>
   ${r.inScope === false && !v.rating ? '' : `<fieldset ${frozen ? 'disabled' : ''}>
   <div class="rate" role="group" aria-label="Rating for ${c.id}">${opts.map(o => `<button type="button" data-rate="${c.id}" data-v="${o}" aria-pressed="${v.rating === o}" ${o === 'Partial' && noPartial ? 'disabled title="No partial for this item"' : ''}>${o}</button>`).join('')}
     ${v.rating ? `<button type="button" data-rate="${c.id}" data-v="" class="clear" style="border-style:dashed">Clear</button>` : ''}</div>
+  ${(c.fields || []).length ? `<div class="fill2">${c.fields.map(f => { const val = (v.extra || {})[f.key] || ''; const k = `${c.id}|x.${f.key}`;
+    return `<label>${esc(f.label)}${f.type === 'select' ? `<select data-f="${k}"><option value=""></option>${f.options.map(o => `<option ${val === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<input data-f="${k}" ${f.type === 'date' ? 'type="date"' : ''} value="${esc(val)}" placeholder="${esc(f.placeholder || '')}">`}</label>`; }).join('')}</div>` : ''}
   <div class="fill"><label>Evidence status<select data-f="${c.id}|evStatus"><option value=""></option>${EV.map(s => `<option ${v.evStatus === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
-    <label>Evidence (facts only)<textarea data-f="${c.id}|evidence" rows="2">${esc(v.evidence)}</textarea></label></div>
+    <label>Evidence (facts only)${(c.fields || []).length ? ' <small class="muted" style="font-weight:400">optional when the boxes above are filled</small>' : ''}<textarea data-f="${c.id}|evidence" rows="2">${esc(v.evidence)}</textarea></label></div>
   <div class="fill2"><label>Client-specific detail (goes in the report)<input data-f="${c.id}|detail" value="${esc(v.detail)}" placeholder="e.g. Turn on MFA in QuickBooks Online"></label>
     <label>Assessor notes (never in the report)<input data-f="${c.id}|notes" value="${esc(v.notes)}"></label></div>
   </fieldset>`}
@@ -433,7 +449,9 @@ function renderSession(pane, c, session, frozen) {
   });
   const onField = e => {
     const k = e.target.dataset.f; if (!k) return;
-    const [id, f] = k.split('|'); A.checks[id] = A.checks[id] || {}; A.checks[id][f] = e.target.value; touch();
+    const [id, f] = k.split('|'); A.checks[id] = A.checks[id] || {};
+    if (f.startsWith('x.')) { A.checks[id].extra = A.checks[id].extra || {}; A.checks[id].extra[f.slice(2)] = e.target.value; } else A.checks[id][f] = e.target.value;
+    touch();
     if (f === 'evStatus') refreshCard(id);
   };
   pane.addEventListener('input', onField);
@@ -465,9 +483,9 @@ function renderScore(pane, c) {
   <div><small>Overall score</small><b>${pct(c.overall.score) || '–'}</b></div><div><small>Size tier</small><b>${c.tier || '–'}</b></div>
   <div><small>Critical items not met</small><b>${c.overall.crit}</b></div><div><small>Rated</small><b>${c.rated}/${c.inScopeCount || '–'}</b></div></div>
   <div class="card"><h2>Completeness check (all must be 0 before you leave)</h2>
+  <div class="row noprint"><span class="muted">Calculated ${new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'})} from your latest entries.</span><button class="b ghost small" id="recalc">Recalculate</button></div>
   ${!c.tier ? '<p class="warn">Enter the staff count on Intake first. Until then no check is in scope.</p>' : ''}
-  <table>${c.comp.map(([l, n]) => `<tr><td>${esc(l)}</td><td class="${n ? 'nz' : 'zero'}">${n}</td></tr>`).join('')}</table>
-  ${c.comp[0][1] || c.comp[1][1] || c.comp[2][1] ? `<details class="more"><summary>Show the rows to finish</summary><ul>${c.rows.filter(r => r.inScope && (!r.v.rating || !r.v.evStatus || !String(r.v.evidence || '').trim())).map(r => `<li><a href="#a/${A.id}/s${SESSIONS.indexOf(r.c.session) + 1}" data-jump="${r.c.id}">${r.c.id}</a> ${esc(r.c.check)}: missing ${[!r.v.rating && 'rating', !r.v.evStatus && 'evidence status', !String(r.v.evidence || '').trim() && 'evidence'].filter(Boolean).join(', ')}</li>`).join('')}</ul></details>` : ''}
+  <table>${c.comp.map(([l, n], i) => { const items = compItems(c, i); return `<tr><td>${items.length ? `<details class="more"><summary>${esc(l)}</summary><ul>${items.join('')}</ul></details>` : esc(l)}</td><td class="${n ? 'nz' : 'zero'}">${n}</td></tr>`; }).join('')}</table>
   </div>
   <div class="card"><h2>Score by area</h2><div class="scroll"><table><thead><tr><th>Area</th><th>Rating</th><th>Score</th><th>Met</th><th>Partial</th><th>Not met</th><th>N/A</th><th>Not rated yet</th><th>Critical not met</th></tr></thead><tbody>
   ${c.areas.map(x => `<tr><td>${x.name}</td><td>${x.rating ? `<span class="pill ${x.rating}">${x.rating}</span>` : ''}</td><td>${pct(x.score)}</td><td>${x.met}</td><td>${x.part}</td><td>${x.nm}</td><td>${x.na}</td><td>${x.unrated}</td><td>${x.crit}</td></tr>`).join('')}
@@ -477,7 +495,21 @@ function renderScore(pane, c) {
   <li>Every line of the Completeness check is 0.</li>
   <li>Couldn't verify: ask about each item below. If they can show you now, set Evidence status to Verified and re-rate.<br>${c.cantVerify.length ? c.cantVerify.map(r => `<a href="#a/${A.id}/s${SESSIONS.indexOf(r.c.session) + 1}" data-jump="${r.c.id}">${esc(r.c.check)}</a>`).join('; ') : '<span class="muted">Nothing to verify.</span>'}</li>
   <li>For every Partial or Not met, capture any name, product or number the report needs in Client-specific detail. No callbacks.</li></ol></div>`;
+  $('#recalc').onclick = () => renderAssessment();
   pane.addEventListener('click', e => { const j = e.target.closest('[data-jump]'); if (j) setTimeout(() => { const el = document.getElementById('c-' + j.dataset.jump); if (el) el.scrollIntoView({block: 'center'}); }, 60); });
+}
+
+function compItems(c, i) {
+  const link = r => `<li><a href="#a/${A.id}/s${SESSIONS.indexOf(r.c.session) + 1}" data-jump="${r.c.id}">${r.c.id}</a> ${esc(r.c.check)}</li>`;
+  const ins = c.rows.filter(r => r.inScope);
+  if (i === 0) return ins.filter(r => !r.v.rating).map(link);
+  if (i === 1) return ins.filter(r => !r.v.evStatus).map(link);
+  if (i === 2) return ins.filter(r => !hasEvidence(r)).map(link);
+  if (i === 4) return ins.filter(r => r.v.rating === 'Met' && (r.c.method === 'Tech check' || r.c.method === 'Document') && r.v.evStatus !== 'Verified').map(link);
+  if (i === 5) return ins.filter(r => r.v.rating === 'N/A' && !RULES.naAllowed.includes(r.c.id)).map(link);
+  if (i === 6) return c.rows.filter(r => r.inScope === false && r.v.rating).map(link);
+  if (i === 7) return c.intakeMissing.map(m => `<li><a href="#a/${A.id}/intake">${esc(m)}</a></li>`);
+  return [];
 }
 
 /* ---------- Report ---------- */
@@ -492,7 +524,7 @@ function reportHTML(c) {
   const ruleText = r => r.v.rating === 'Met' ? r.c.metIf : r.v.rating === 'Partial' ? r.c.partialIf : r.c.notMetIf;
   const fixTitle = id => (RULES.fixes.find(f => f.id === id) || {}).title || '';
   const finding = r => `<div class="finding"><p><span class="lbl">Finding:</span> ${esc(r.c.gap)}</p>
-    <p><span class="lbl">What we saw:</span> ${esc(r.v.evidence)} <span class="muted">(${esc(r.v.evStatus)})</span></p>
+    <p><span class="lbl">What we saw:</span> ${esc(extraText(r.c, r.v).concat(r.v.evidence ? [r.v.evidence] : []).join('. '))} <span class="muted">(${esc(r.v.evStatus)})</span></p>
     <p><span class="lbl">Why it matters:</span> ${esc(r.c.scenario)}</p>
     <p><span class="lbl">Rating:</span> ${esc(r.v.rating)}, because: ${esc(ruleText(r))}</p>
     ${r.score ? `<p><span class="lbl">Fixed by:</span> ${esc(fixTitle(r.c.fixId))}</p>` : ''}</div>`;
@@ -518,7 +550,7 @@ function reportHTML(c) {
   <p>Assessment dates: ${I('r18')}. Interviewed: ${I('r17')}. The checkup covered ${c.inScopeCount} checks across seven areas, sized for a ${c.tier} business, using interviews, documents, public lookups and settings shown on screen.</p>
   <h3>2. Your business at a glance</h3>
   <table><tbody>
-  ${[['Staff', `${I('r4')} (${c.tier})`], ['Locations', I('r6')], ['Remote or hybrid staff', I('r7')], ['Email platform', I('r8')], ['Email domain(s)', I('r9')], ['Website', I('r10')], ['IT provider', I('r12')], ['Cyber insurer', I('r15')], ['Key business software', I('r16')]].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}
+  ${[['Staff', `${I('r4')} (${c.tier})`], ['Locations', `${I('r6c')}${A.intake.r6a ? ' (primary: ' + I('r6a') + ')' : ''}`], ['Users with remote access', I('r7')], ['Email platform', I('r8')], ['Email security provider', I('r8b')], ['Email domain(s)', I('r9')], ['Website', I('r10')], ['IT provider', I('r12')], ['Cyber insurer', I('r15')], ['Accounting software', I('r16a')], ['Payroll / HR', I('r16p')], ['Industry and other key apps', I('r16i')]].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}
   </tbody></table>
   <h3>3. Findings by area</h3>
   ${c.areas.map(a => {
@@ -530,7 +562,7 @@ function reportHTML(c) {
   }).join('')}
   <h3>4. External view</h3>
   <p class="muted">What anyone on the internet can see about your domain, email and website.</p>
-  ${ext.map(r => `<p><b>${esc(r.c.check)}</b>: ${esc(r.v.rating)}. ${esc(r.v.evidence)}</p>`).join('')}
+  ${ext.map(r => `<p><b>${esc(r.c.check)}</b>: ${esc(r.v.rating)}. ${esc(extraText(r.c, r.v).concat(r.v.evidence ? [r.v.evidence] : []).join('. '))}</p>`).join('')}
   <h3>5. Items we couldn't verify</h3>
   ${c.cantVerify.length ? `<p>These were rated from what we were told, or we could not collect proof. Showing proof can raise the rating.</p><ul>${c.cantVerify.map(r => `<li>${esc(r.c.check)} (${esc(r.v.evStatus)})</li>`).join('')}</ul>` : '<p>None. Every open item was verified.</p>'}
   ${rest.length ? `<h3>6. Remaining fixes (next 6 months)</h3><table><thead><tr><th>#</th><th>Fix</th><th>Effort</th><th>Cost</th><th>Who</th></tr></thead><tbody>${rest.map(x => `<tr><td>${x.rank}</td><td>${esc(x.f.title)}</td><td>${x.effort}</td><td>${esc(x.f.cost)}</td><td>${esc(x.f.who)}</td></tr>`).join('')}</tbody></table>` : ''}
@@ -574,8 +606,8 @@ async function exportExcel() {
     const c = compute(A), X = window.XLSX, wb = X.utils.book_new();
     const add = (name, aoa, widths) => { const ws = X.utils.aoa_to_sheet(aoa); if (widths) ws['!cols'] = widths.map(w => ({wch: w})); X.utils.book_append_sheet(wb, ws, name); };
     add('Intake', [['Field', 'Answer'], ...RULES.intake.map(f => [f.label, A.intake[f.key] || '']), [], ['Document', 'Used for', 'Status'], ...RULES.documents.map(d => [d.doc, d.usedFor, A.docs[d.key] || ''])], [60, 50, 16]);
-    add('Checklist', [['ID', 'Area', 'Check', 'Session', 'In scope', 'Rating', 'Evidence status', 'Evidence', 'Client-specific detail', 'Assessor notes', 'Weight', 'Method', 'Fix ID', 'Check score', 'Gap statement'],
-      ...c.rows.map(r => [r.c.id, r.c.area, r.c.check, r.c.session, r.inScope == null ? '' : r.inScope ? 'Yes' : 'No', r.v.rating || '', r.v.evStatus || '', r.v.evidence || '', r.v.detail || '', r.v.notes || '', r.c.weight, r.c.method, r.c.fixId, r.score, r.c.gap])], [7, 10, 40, 18, 8, 9, 13, 50, 30, 30, 9, 11, 6, 6, 50]);
+    add('Checklist', [['ID', 'Area', 'Check', 'Session', 'In scope', 'Rating', 'Evidence status', 'Evidence', 'Client-specific detail', 'Assessor notes', 'Details', 'Weight', 'Method', 'Fix ID', 'Check score', 'Gap statement'],
+      ...c.rows.map(r => [r.c.id, r.c.area, r.c.check, r.c.session, r.inScope == null ? '' : r.inScope ? 'Yes' : 'No', r.v.rating || '', r.v.evStatus || '', r.v.evidence || '', r.v.detail || '', r.v.notes || '', extraText(r.c, r.v).join('; '), r.c.weight, r.c.method, r.c.fixId, r.score, r.c.gap])], [7, 10, 40, 18, 8, 9, 13, 50, 30, 30, 40, 9, 11, 6, 6, 50]);
     add('Scorecard', [['Client', A.client], ['Size tier', c.tier], ['Overall rating', c.overall.rating], ['Overall score', c.overall.score == null ? '' : Math.round(c.overall.score * 1000) / 10 + '%'], ['Critical items not met', c.overall.crit], [],
       ['Area', 'Rating', 'Score', 'Met', 'Partial', 'Not met', 'N/A', 'Not rated yet', 'Critical not met', 'Finding'], ...c.areas.map(a => [a.name, a.rating, a.score == null ? '' : Math.round(a.score * 1000) / 10 + '%', a.met, a.part, a.nm, a.na, a.unrated, a.crit, a.sentence]),
       [], ['Completeness check', 'Count'], ...c.comp], [28, 10, 8, 6, 8, 8, 6, 12, 14, 80]);
