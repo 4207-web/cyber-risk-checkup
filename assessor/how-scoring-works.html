@@ -7,7 +7,7 @@
 <title>How scoring works – Assessor portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=2026-12-16f">
+<link rel="stylesheet" href="app.css?v=2026-12-16g">
 <style>
 main{max-width:900px}
 .say{background:#eaf6f0;border-left:4px solid var(--g);border-radius:8px;padding:10px 14px;margin:10px 0}
@@ -25,7 +25,7 @@ code{background:#eef3f5;padding:1px 5px;border-radius:4px}
 <main>
 <h1>How scoring works</h1>
 <p class="muted">For the assessor only. This page is not linked from the public site and is hidden from search engines. It explains every number on the Scorecard and in the Report, with plain wording you can use with a client. Green boxes are suggested words for the client.</p>
-<p class="toc card"><a href="#flow">The big picture</a><a href="#scope">Size and scope</a><a href="#points">Points and %</a><a href="#colors">Colors</a><a href="#critical">Critical override</a><a href="#areas">Areas</a><a href="#why">Why this rating box</a><a href="#complete">Completeness check</a><a href="#weights">Weights and check score</a><a href="#fixes">Fix ranking</a><a href="#top">Top 3, Top 10, targets</a><a href="#faq">Client questions</a></p>
+<p class="toc card"><a href="#flow">The big picture</a><a href="#scope">Size and scope</a><a href="#points">Points and %</a><a href="#colors">Colors</a><a href="#critical">Critical override</a><a href="#areas">Areas</a><a href="#why">Why this rating box</a><a href="#complete">Completeness check</a><a href="#weights">Weights and check score</a><a href="#fixes">Fix ranking</a><a href="#top">Top 3, Top 10, targets</a><a href="#fields">What goes in each field</a><a href="#report">How the report is built</a><a href="#faq">Client questions</a></p>
 
 <section class="card" id="flow"><h2>1. The big picture</h2>
 <ol>
@@ -151,7 +151,32 @@ code{background:#eef3f5;padding:1px 5px;border-radius:4px}
 <div class="say"><b>Say it this way</b>You don't need to do everything at once. These three come first because they close your most serious gaps. Do them in the next 30 days, and the rest follow over the next few months.</div>
 </section>
 
-<section class="card" id="faq"><h2>12. Questions clients ask</h2>
+<section class="card" id="fields"><h2>12. What goes in each field of a check</h2>
+<table><tr><th>Field</th><th>What to put there</th><th>Where it shows</th></tr>
+<tr><td>Rating</td><td>Met, Partial, Not met (or N/A where allowed), strictly by the Met if / Partial if / Not met if rules on the card.</td><td>Scores, colors, report</td></tr>
+<tr><td>Evidence status</td><td>Verified = you saw it yourself (screen, document, lookup). Told only = the client said so but you couldn't see it. Not collected = you couldn't get it.</td><td>Report ("What we saw" and "Items we couldn't verify")</td></tr>
+<tr><td>Extra boxes (on some checks)</td><td>The specific facts the check asks for, such as registrar and expiry date.</td><td>Report "What we saw" and External view</td></tr>
+<tr><td>Evidence (facts only)</td><td>What you saw, read or were shown, written so a stranger could check it. No opinions, no advice. Example: "EasyDMARC: SPF record found, 3 lookups, ends in -all."</td><td>Report "What we saw"</td></tr>
+<tr><td>Client-specific detail</td><td>Only for Partial or Not met: the name, product, number or place the fix needs for this client, written as what to do. Example: "Turn on DKIM for mainstreet.com in Microsoft 365." Leave it blank for Met. Don't repeat the evidence here.</td><td>Report: under the finding ("For client") and under the matching Top 10 fix</td></tr>
+<tr><td>Assessor notes</td><td>Anything private: reminders, follow-ups, context, who told you what.</td><td>Never in the report (Excel export only)</td></tr>
+<tr><td>Screenshots</td><td>Proof for the evidence. Stored in the private data repo.</td><td>Not in the report. Download from the portal.</td></tr></table>
+</section>
+
+<section class="card" id="report"><h2>13. How the report is built</h2>
+<p>The report is assembled, not written. Every sentence comes from the rules file or from your fields, so two assessors with the same ratings get the same report.</p>
+<table><tr><th>Report part</th><th>Where it comes from</th></tr>
+<tr><td>Owner summary: area Findings</td><td>"X of Y checks met" plus fixed gap statements (one per check, in the rules file): <b>Green</b> names the biggest remaining gap, if any. <b>Yellow</b> names the two biggest gaps. <b>Red</b> names the Critical gap that made it Red, or the two biggest gaps if it's Red on score. "Biggest" = highest check score (weight × gap).</td></tr>
+<tr><td>Do these 3 first</td><td>Fix ranks 1 to 3 from the fix ranking (section 10), with effort and cost from the fix library.</td></tr>
+<tr><td>What's working</td><td>Up to 6 Critical or High checks rated Met, in checklist order.</td></tr>
+<tr><td>Top 10 fix list</td><td>Fix ranks 1 to 10 with target dates. Each fix shows its fixed steps, your Client-specific detail from every check it covers, and (for the top 3) why it matters.</td></tr>
+<tr><td>Findings by area</td><td>Every in-scope check rated <b>Partial or Not met</b> gets a finding, biggest check score first. Met checks are listed by name in one line. N/A and unrated checks are left out. Each finding: Finding = gap statement (rules); What we saw = your extra boxes + Evidence + evidence status; Why it matters = scenario (rules); Rating because = the rule that matches your rating; Fixed by = fix title; For client = your Client-specific detail. On screen each area also has an expandable list of all its checks, and check IDs link to the check. IDs and the list are not printed.</td></tr>
+<tr><td>External view</td><td>The public-facing checks PR-23 to PR-27, ID-06 and ID-07 once rated: rating + extra boxes + Evidence.</td></tr>
+<tr><td>Items we couldn't verify</td><td>Checks rated Partial or Not met whose Evidence status is Told only or Not collected.</td></tr>
+<tr><td>Remaining fixes</td><td>Fix ranks 11 and up (target: next 6 months).</td></tr>
+<tr><td>Appendix</td><td>Every in-scope check, by ID, with rating, evidence status and NIST code.</td></tr></table>
+</section>
+
+<section class="card" id="faq"><h2>14. Questions clients ask</h2>
 <p><b>"We meet most of the checks. Why are we Red?"</b><br>One of the gaps is on our short list of Critical items, where one miss can cost real money or stop the business. Any of those missing makes the result Red. Close it and you move to the color your score earns.</p>
 <p><b>"How do we get to Green?"</b><br>Close every Critical gap, and reach 80% of the possible points. The Top 3 and Top 10 are the fastest way there. The Scorecard tells you how many points you're short.</p>
 <p><b>"Why didn't our score move when we sent you the document?"</b><br>The score counts only the ratings. A document helps only if it changes a rating, for example from Partial to Met.</p>
