@@ -293,8 +293,11 @@ function renderList() {
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     const id = b.dataset.del, x = INDEX[id];
     if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Tap again to delete'; return; }
-    if (!confirm(`Delete "${x.client}" from this device${conn && x.sha ? ' and from the GitHub repo' : ''}?\n\nIf it was on GitHub, it can still be recovered from the repo's history.`)) { b.dataset.arm = ''; b.textContent = 'Delete'; return; }
-    try { if (conn && x.sha && !x.removedRemotely) await ghDelete(x.file, x.sha, `${x.client}: delete assessment`); }
+    if (!confirm(`Delete "${x.client}" and its screenshots from this device${conn && x.sha ? ' and from the GitHub repo' : ''}?\n\nIf it was on GitHub, it can still be recovered from the repo's history.`)) { b.dataset.arm = ''; b.textContent = 'Delete'; return; }
+    try {
+      if (conn) { const a = loadLocal(id) || {checks: {}}; for (const v of Object.values(a.checks || {})) for (const f of (v.files || [])) { try { await ghDelete(f.path, f.sha, `${x.client}: delete evidence ${f.name}`); } catch (err) { if (err.status !== 404) throw err; } } }
+      if (conn && x.sha && !x.removedRemotely) await ghDelete(x.file, x.sha, `${x.client}: delete assessment`);
+    }
     catch (err) { alert('GitHub delete failed: ' + err.message); return; }
     LS.del('a.' + id); delete INDEX[id]; saveIndex(); renderList();
   });
@@ -337,7 +340,7 @@ function migrate(a) {
   return a;
 }
 const extraText = (c, v) => (c.fields || []).map(f => (v.extra || {})[f.key] ? `${f.label}: ${v.extra[f.key]}` : '').filter(Boolean);
-const hasEvidence = r => !!String(r.v.evidence || '').trim() || extraText(r.c, r.v).length > 0;
+const hasEvidence = r => !!String(r.v.evidence || '').trim() || extraText(r.c, r.v).length > 0 || (r.v.files || []).length > 0;
 function renderAssessment() {
   const c = compute(A);
   const sess = s => { const rs = c.rows.filter(r => r.c.session === s && r.inScope !== false); return `${rs.filter(r => r.v.rating).length}/${rs.length}`; };
@@ -350,6 +353,7 @@ function renderAssessment() {
     <div class="row" style="margin:0">
       <button class="b ghost small" id="fileBtn">Save to file</button>
       <button class="b ghost small" id="xlsBtn">Export to Excel</button>
+      ${c.rows.some(r => (r.v.files || []).length) ? '<button class="b ghost small" id="zipBtn">Download evidence</button>' : ''}
       ${CONN && CONN.token ? '<button class="b ghost small" id="pushBtn">Sync now</button>' : ''}
     </div>
   </div>
@@ -359,6 +363,7 @@ function renderAssessment() {
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { const h = `a/${A.id}/${b.dataset.tab}`; if (location.hash.slice(1) === h) route(); else location.hash = h; });
   $('#fileBtn').onclick = () => saveFile(A);
   $('#xlsBtn').onclick = exportExcel;
+  if ($('#zipBtn')) $('#zipBtn').onclick = downloadEvidence;
   if ($('#pushBtn')) $('#pushBtn').onclick = () => { clearTimeout(pushTimer); INDEX[A.id].dirty = true; push(A.id); };
   setSaveState();
   const pane = $('#pane');
@@ -427,9 +432,61 @@ function checkCard(r, tier, frozen) {
   <div class="fill2"><label>Client-specific detail (goes in the report)<input data-f="${c.id}|detail" value="${esc(v.detail)}" placeholder="e.g. Turn on MFA in QuickBooks Online"></label>
     <label>Assessor notes (never in the report)<input data-f="${c.id}|notes" value="${esc(v.notes)}"></label></div>
   </fieldset>`}
+  ${r.inScope === false && !v.rating ? '' : filesBox(c.id, v, frozen)}
   <div class="w">${warns.map(w => `<p class="warn">${esc(w)}</p>`).join('')}</div>
   </article>`;
 }
+function filesBox(id, v, frozen) {
+  const files = v.files || [];
+  const conn = CONN && CONN.token;
+  return `<div class="files" data-drop="${id}">
+    <b>Screenshots and files</b>
+    ${files.length ? `<ul>${files.map((f, i) => `<li><button type="button" class="linkish" data-view="${id}|${i}">${esc(f.name)}</button> <small class="muted">${Math.round((f.size || 0) / 1024)} KB${f.original && f.original !== f.name ? ' · ' + esc(f.original) : ''}</small>${frozen ? '' : ` <button type="button" class="linkish rm" data-rmfile="${id}|${i}">Remove</button>`}</li>`).join('')}</ul>` : ''}
+    ${frozen ? '' : conn ? `<div class="row" style="margin:6px 0 0"><label class="b ghost small file">Add files<input type="file" multiple accept="image/*,.pdf" data-up="${id}" hidden></label><small class="muted">or click this box and paste (Ctrl+V), or drag files here</small><span class="upmsg muted" role="status"></span></div>`
+      : '<p class="muted" style="margin:4px 0 0">Connect to GitHub (Connection, top right) to attach screenshots. They are stored in the private repo.</p>'}
+  </div>`;
+}
+const blobToB64 = b => new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = () => bad(fr.error); fr.readAsDataURL(b); });
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, 2400 / bmp.width);
+  const cv = document.createElement('canvas'); cv.width = Math.round(bmp.width * k); cv.height = Math.round(bmp.height * k);
+  cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+  return new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.85));
+}
+async function uploadFiles(id, list) {
+  if (!CONN || !CONN.token) { alert('Connect to GitHub first (Connection, top right). Screenshots are stored in the private repo.'); return; }
+  if (A.status === 'Final') return;
+  const v = A.checks[id] = A.checks[id] || {}; v.files = v.files || [];
+  const msg = () => document.querySelector(`#c-${id} .upmsg`);
+  for (const f of list) {
+    try {
+      let blob = f, ext = ((f.name || '').split('.').pop() || '').toLowerCase();
+      if (!/^[a-z0-9]{2,5}$/.test(ext)) ext = (f.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+      if (f.type.startsWith('image/') && f.size > 1500000) { blob = await shrink(f); ext = 'jpg'; }
+      if (blob.size > 20e6) { alert(`${f.name} is too large (over 20 MB).`); continue; }
+      const n = v.files.reduce((m, x) => Math.max(m, parseInt((x.name.match(/-(\d+)\./) || [])[1] || 0, 10)), 0) + 1;
+      const name = `${id}-${n}.${ext}`, path = `evidence/${A.id}/${name}`;
+      if (msg()) msg().textContent = `Uploading ${name}…`;
+      const j = await gh('contents/' + path, {method: 'PUT', body: {message: `${A.client}: evidence ${name}`, content: await blobToB64(blob)}});
+      v.files.push({name, path, sha: j.content.sha, size: blob.size, type: blob.type || f.type, original: f.name || '', addedAt: new Date().toISOString()});
+      touch(); refreshCard(id);
+    } catch (e) { alert('Upload failed: ' + e.message); if (msg()) msg().textContent = ''; }
+  }
+}
+async function ghRaw(path) {
+  const r = await fetch(`https://api.github.com/repos/${encodeURIComponent(CONN.owner)}/${encodeURIComponent(CONN.repo)}/contents/${path}`, {cache: 'no-store', headers: {Accept: 'application/vnd.github.raw', Authorization: 'Bearer ' + CONN.token, 'X-GitHub-Api-Version': '2022-11-28'}});
+  if (!r.ok) throw new Error('Could not download ' + path.split('/').pop() + ' (' + r.status + ')');
+  return r.blob();
+}
+let lastDrop = null;
+document.addEventListener('paste', e => {
+  if (!A || !lastDrop || !document.getElementById('c-' + lastDrop)) return;
+  if (e.target.closest && e.target.closest('input,textarea')) { const files = [...(e.clipboardData || {}).files || []]; if (!files.length) return; }
+  const files = [...((e.clipboardData || {}).files || [])].filter(f => f.type.startsWith('image/') || f.type === 'application/pdf');
+  if (!files.length) return;
+  e.preventDefault(); uploadFiles(lastDrop, files.map((f, i) => f.name && f.name !== 'image.png' ? f : new File([f], `pasted-${Date.now()}-${i}.png`, {type: f.type})));
+});
 function renderSession(pane, c, session, frozen) {
   const rs = c.rows.filter(r => r.c.session === session);
   let html = `<div class="card"><h2>${esc(session.replace(/^\d /, ''))}</h2><p class="muted">${sessionHint(session)}</p></div>`;
@@ -441,6 +498,21 @@ function renderSession(pane, c, session, frozen) {
   html += `<div class="row"><button class="b ghost" id="nextTab">Next section →</button></div>`;
   pane.innerHTML = html;
   $('#nextTab').onclick = () => { const i = SESSIONS.indexOf(session); location.hash = `a/${A.id}/${i < 4 ? 's' + (i + 2) : 'score'}`; };
+  pane.addEventListener('change', e => { const id = e.target.dataset && e.target.dataset.up; if (id) { uploadFiles(id, [...e.target.files]); e.target.value = ''; } });
+  pane.addEventListener('pointerdown', e => { const card = e.target.closest('.chk'); document.querySelectorAll('.files.armed').forEach(x => x.classList.remove('armed')); if (card) { lastDrop = card.id.slice(2); const fb = card.querySelector('.files'); if (fb && e.target.closest('.files')) fb.classList.add('armed'); } });
+  pane.addEventListener('dragover', e => { const d = e.target.closest('[data-drop]'); if (d) { e.preventDefault(); d.classList.add('armed'); } });
+  pane.addEventListener('dragleave', e => { const d = e.target.closest('[data-drop]'); if (d) d.classList.remove('armed'); });
+  pane.addEventListener('drop', e => { const d = e.target.closest('[data-drop]'); if (!d) return; e.preventDefault(); d.classList.remove('armed'); if (A.status !== 'Final') uploadFiles(d.dataset.drop, [...e.dataTransfer.files]); });
+  pane.addEventListener('click', async e => {
+    const vb = e.target.closest('[data-view]');
+    if (vb) { const [id, i] = vb.dataset.view.split('|'); const f = A.checks[id].files[+i]; const w = window.open('', '_blank');
+      try { const blob = await ghRaw(f.path); const url = URL.createObjectURL(new Blob([blob], {type: f.type || blob.type})); if (w) w.location = url; else location.href = url; } catch (err) { if (w) w.close(); alert(err.message); } return; }
+    const rb = e.target.closest('[data-rmfile]');
+    if (rb) { const [id, i] = rb.dataset.rmfile.split('|'); const f = A.checks[id].files[+i];
+      if (!confirm(`Remove ${f.name}? It is deleted from the repo (still recoverable from its history).`)) return;
+      try { await ghDelete(f.path, f.sha, `${A.client}: remove evidence ${f.name}`); } catch (err) { if (err.status !== 404 && !confirm('GitHub delete failed: ' + err.message + '\n\nRemove it from the list anyway?')) return; }
+      A.checks[id].files.splice(+i, 1); touch(); refreshCard(id); return; }
+  });
   pane.addEventListener('click', e => {
     const b = e.target.closest('[data-rate]'); if (!b || b.disabled) return;
     const id = b.dataset.rate; A.checks[id] = A.checks[id] || {}; A.checks[id].rating = b.dataset.v || '';
@@ -598,6 +670,28 @@ function renderReport(pane, c) {
   if ($('#unfreeze')) $('#unfreeze').onclick = () => { if (confirm('Reopen this assessment for changes? Only do this if the report has not been sent.')) { A.status = 'In progress'; delete A.frozenAt; touch(); renderAssessment(); } };
 }
 
+/* ---------- Evidence zip ---------- */
+async function downloadEvidence() {
+  const btn = $('#zipBtn');
+  if (!CONN || !CONN.token) { alert('Connect to GitHub first.'); return; }
+  btn.disabled = true;
+  try {
+    if (!window.JSZip) await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'; s.onload = ok; s.onerror = () => bad(new Error('Could not load the zip library. Check your internet connection.')); document.head.appendChild(s); });
+    const c = compute(A), zip = new JSZip(), lines = [['Check ID', 'Area', 'Check', 'Rating', 'Evidence status', 'File', 'Original name', 'Added']];
+    const all = c.rows.flatMap(r => (r.v.files || []).map(f => ({r, f})));
+    let done = 0;
+    for (const {r, f} of all) {
+      btn.textContent = `Downloading ${++done} of ${all.length}…`;
+      zip.file(`${SESSIONS.indexOf(r.c.session) + 1} ${r.c.session.slice(2)}/${f.name}`, await ghRaw(f.path));
+      lines.push([r.c.id, r.c.area, r.c.check, r.v.rating || '', r.v.evStatus || '', f.name, f.original || '', f.addedAt || '']);
+    }
+    zip.file('index.csv', lines.map(l => l.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(',')).join('\r\n'));
+    const blob = await zip.generateAsync({type: 'blob'});
+    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `${A.client.replace(/[\\/:*?"<>|]+/g, '')} evidence ${today()}.zip`; link.click();
+  } catch (e) { alert(e.message); }
+  btn.disabled = false; btn.textContent = 'Download evidence';
+}
+
 /* ---------- Excel ---------- */
 async function exportExcel() {
   const btn = $('#xlsBtn'); btn.disabled = true; btn.textContent = 'Preparing…';
@@ -606,8 +700,8 @@ async function exportExcel() {
     const c = compute(A), X = window.XLSX, wb = X.utils.book_new();
     const add = (name, aoa, widths) => { const ws = X.utils.aoa_to_sheet(aoa); if (widths) ws['!cols'] = widths.map(w => ({wch: w})); X.utils.book_append_sheet(wb, ws, name); };
     add('Intake', [['Field', 'Answer'], ...RULES.intake.map(f => [f.label, A.intake[f.key] || '']), [], ['Document', 'Used for', 'Status'], ...RULES.documents.map(d => [d.doc, d.usedFor, A.docs[d.key] || ''])], [60, 50, 16]);
-    add('Checklist', [['ID', 'Area', 'Check', 'Session', 'In scope', 'Rating', 'Evidence status', 'Evidence', 'Client-specific detail', 'Assessor notes', 'Details', 'Weight', 'Method', 'Fix ID', 'Check score', 'Gap statement'],
-      ...c.rows.map(r => [r.c.id, r.c.area, r.c.check, r.c.session, r.inScope == null ? '' : r.inScope ? 'Yes' : 'No', r.v.rating || '', r.v.evStatus || '', r.v.evidence || '', r.v.detail || '', r.v.notes || '', extraText(r.c, r.v).join('; '), r.c.weight, r.c.method, r.c.fixId, r.score, r.c.gap])], [7, 10, 40, 18, 8, 9, 13, 50, 30, 30, 40, 9, 11, 6, 6, 50]);
+    add('Checklist', [['ID', 'Area', 'Check', 'Session', 'In scope', 'Rating', 'Evidence status', 'Evidence', 'Client-specific detail', 'Assessor notes', 'Details', 'Screenshots', 'Weight', 'Method', 'Fix ID', 'Check score', 'Gap statement'],
+      ...c.rows.map(r => [r.c.id, r.c.area, r.c.check, r.c.session, r.inScope == null ? '' : r.inScope ? 'Yes' : 'No', r.v.rating || '', r.v.evStatus || '', r.v.evidence || '', r.v.detail || '', r.v.notes || '', extraText(r.c, r.v).join('; '), (r.v.files || []).map(f => f.name).join(', '), r.c.weight, r.c.method, r.c.fixId, r.score, r.c.gap])], [7, 10, 40, 18, 8, 9, 13, 50, 30, 30, 40, 24, 9, 11, 6, 6, 50]);
     add('Scorecard', [['Client', A.client], ['Size tier', c.tier], ['Overall rating', c.overall.rating], ['Overall score', c.overall.score == null ? '' : Math.round(c.overall.score * 1000) / 10 + '%'], ['Critical items not met', c.overall.crit], [],
       ['Area', 'Rating', 'Score', 'Met', 'Partial', 'Not met', 'N/A', 'Not rated yet', 'Critical not met', 'Finding'], ...c.areas.map(a => [a.name, a.rating, a.score == null ? '' : Math.round(a.score * 1000) / 10 + '%', a.met, a.part, a.nm, a.na, a.unrated, a.crit, a.sentence]),
       [], ['Completeness check', 'Count'], ...c.comp], [28, 10, 8, 6, 8, 8, 6, 12, 14, 80]);
