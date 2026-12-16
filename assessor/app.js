@@ -372,7 +372,7 @@ const hasEvidence = r => !!String(r.v.evidence || '').trim() || extraText(r.c, r
 function renderAssessment() {
   const c = compute(A);
   const sess = s => { const rs = c.rows.filter(r => r.c.session === s && r.inScope !== false); return `${rs.filter(r => r.v.rating).length}/${rs.length}`; };
-  const tabs = [['intake', 'Intake'], ...SESSIONS.map((s, i) => ['s' + (i + 1), s.replace(/^\d /, (i + 1) + '. '), sess(s)]), ['all', 'All safeguards'], ['fixes', 'Fix library'], ['score', 'Scorecard'], ['report', 'Report']];
+  const tabs = [['intake', 'Intake'], ...SESSIONS.map((s, i) => ['s' + (i + 1), s.replace(/^\d /, (i + 1) + '. '), sess(s)]), ['all', 'All safeguards'], ['fixes', 'Fix library'], ['score', 'Scorecard'], ['summary', 'Summary'], ['report', 'Report']];
   const frozen = A.status === 'Final';
   $('#app').innerHTML = `
   <div class="ahead noprint">
@@ -387,7 +387,7 @@ function renderAssessment() {
   </div>
   <p class="save noprint" id="saveState"></p>
   <nav class="tabs noprint" role="tablist">${tabs.map(([k, l, n]) => `<button role="tab" aria-selected="${tab === k}" data-tab="${k}">${esc(l)}${n ? `<small>${n}</small>` : ''}</button>`).join('')}</nav>
-  <div id="pane" class="${tab === 'report' ? 'printable' : ''}"></div>`;
+  <div id="pane" class="${tab === 'report' || tab === 'summary' ? 'printable' : ''}"></div>`;
   document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { const h = `a/${A.id}/${b.dataset.tab}`; if (location.hash.slice(1) === h) route(); else location.hash = h; });
   $('#fileBtn').onclick = () => saveFile(A);
   $('#xlsBtn').onclick = exportExcel;
@@ -400,6 +400,7 @@ function renderAssessment() {
   else if (tab === 'all') renderAll(pane, c);
   else if (tab === 'fixes') renderFixes(pane, c);
   else if (tab === 'report') renderReport(pane, c);
+  else if (tab === 'summary') renderSummary(pane, c);
   else renderSession(pane, c, SESSIONS[+tab.slice(1) - 1], frozen);
   document.getElementById('app').firstElementChild && window.scrollTo({top: 0});
   if (JUMP) { const id = JUMP; JUMP = null; setTimeout(() => { const el = document.getElementById((/^F\d/.test(id) ? 'fix-' : 'c-') + id); if (el) { el.scrollIntoView({block: 'center'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }, 80); }
@@ -443,6 +444,64 @@ function renderFixes(pane, c) {
     </tbody></table>${x && x.detail ? `<p><b>Client-specific detail:</b> ${esc(x.detail)}</p>` : ''}</article>`;
   }).join('')}`;
   $('#fixShow').onchange = e => { f0.show = e.target.value; renderFixes(pane, c); };
+}
+/* ---------- Summary slide ("Posture at a glance") ---------- */
+const AREA_PLAIN = {Govern: 'Leadership and planning', Identify: 'Knowing what you have', Protect: 'Protecting accounts and data',
+  Detect: 'Spotting trouble early', Respond: 'Handling an incident', Recover: 'Backups and recovery', 'AI risks': 'AI-era scams and AI use'};
+const RATING_COLOR = {Green: '#2a9d72', Yellow: '#d9a21b', Red: '#d4574f'};
+function ring(score, after, color, size) {
+  const r = size / 2 - 9, C = 2 * Math.PI * r, cx = size / 2;
+  const arc = (v, extra) => `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" ${extra} stroke-dasharray="${(v * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 ${cx} ${cx})"/>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
+    <circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#e6eef1" stroke-width="12"/>
+    ${after != null && after > score + .001 ? arc(after, `stroke="${color}" stroke-opacity=".28" stroke-width="12"`) : ''}
+    ${arc(score, `stroke="${color}" stroke-width="12" stroke-linecap="round"`)}
+    <text x="${cx}" y="${cx + 7}" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-size="${size / 4.6}" font-weight="700" fill="#06222e">${Math.round(score * 100)}%</text></svg>`;
+}
+function afterTop3(c) {
+  // Same assessment with every safeguard the Top 3 fixes close marked Met.
+  const ids = new Set(c.fixes.slice(0, 3).flatMap(x => x.open.map(r => r.c.id)));
+  const b = JSON.parse(JSON.stringify(A));
+  ids.forEach(id => { b.checks[id] = Object.assign({}, b.checks[id], {rating: 'Met'}); });
+  return compute(b);
+}
+function summaryHeadline(c, client) {
+  const o = c.overall, areas = c.areas.filter(a => a.rating);
+  const good = areas.filter(a => a.rating === 'Green' || a.score >= .7).length;
+  const pctIn = Math.round(o.met / o.scored * 100);
+  if (o.rating === 'Green') return `${client} has strong protections in place. ${pctIn}% of safeguards are fully in place, with a few gaps left to tidy up.`;
+  if (o.rating === 'Yellow') return `${client} has a solid foundation: ${pctIn}% of safeguards are fully in place. Three focused moves will close the most important gaps.`;
+  if (o.crit > 0 && o.score >= .5) return `${client} has a solid foundation, with ${good} of ${areas.length} areas in good shape. ${o.crit === 1 ? 'One serious gap needs' : 'A few serious gaps need'} attention first, and closing ${o.crit === 1 ? 'it' : 'them'} is the fastest way to lift the overall rating.`;
+  return `${client} has started building its protections. The three moves below will make the biggest difference, quickly.`;
+}
+function renderSummary(pane, c) {
+  if (!c.overall.scored) { pane.innerHTML = '<p class="muted">Rate some safeguards to see the summary.</p>'; return; }
+  const client = esc(A.client), o = c.overall;
+  const aft = afterTop3(c), aftBy = Object.fromEntries(aft.areas.map(a => [a.name, a]));
+  const showAfter = renderSummary.after !== false;
+  const strongest = c.areas.filter(a => a.score != null).slice().sort((x, y) => y.score - x.score).slice(0, 3);
+  const top3 = c.fixes.slice(0, 3);
+  const date = A.intake.r19 || today();
+  pane.innerHTML = `<div class="card noprint"><div class="row" style="margin:0">
+    <label style="display:inline-flex;gap:6px;align-items:center;font-weight:400;margin:0"><input type="checkbox" id="sumAfter" style="width:auto" ${showAfter ? 'checked' : ''}> Show where they land after the first three moves</label>
+    <button class="b ghost small" id="sumPrint">Print or save as PDF (landscape)</button>
+    <span class="muted">One-page opening view for the readout. No IDs or counts of what's missing, by design.</span></div></div>
+  <div id="report"><section class="slide">
+    <header class="slide-head"><div><div class="eyebrow">Cyber Risk Checkup · ${esc(date)}</div><h1>${client}: posture at a glance</h1></div>
+      <div class="badge"><small>Overall</small><span class="pill ${o.rating}">${o.rating}</span>${showAfter && aft.overall.rating !== o.rating ? `<small class="muted">${aft.overall.rating} after first three moves</small>` : ''}</div></header>
+    <p class="headline">${summaryHeadline(c, client)}</p>
+    <div class="rings">${c.areas.map(a => `<figure class="ringbox">${a.score == null ? '<div class="muted">Not rated</div>' : ring(a.score, showAfter ? aftBy[a.name].score : null, RATING_COLOR[a.rating] || '#6b8794', 112)}
+      <figcaption><b>${esc(AREA_PLAIN[a.name] || a.name)}</b><span>${esc(a.name)}</span></figcaption></figure>`).join('')}</div>
+    ${showAfter ? '<p class="legend"><span class="sw solid"></span> Today <span class="sw ghost"></span> After the first three moves</p>' : ''}
+    <div class="cols">
+      <div class="col good"><h2>What's working</h2><ul>${strongest.map(a => `<li><b>${esc(AREA_PLAIN[a.name] || a.name)}</b>: ${Math.round(a.met / a.scored * 100)}% of safeguards fully in place</li>`).join('')}</ul></div>
+      <div class="col next"><h2>Next three moves</h2><ol>${top3.map(x => `<li>${esc(x.f.title)}</li>`).join('')}</ol></div>
+    </div>
+    <footer class="slide-foot">${o.met} of ${o.scored} safeguards fully in place, ${o.part} partly in place. Detail and the full plan follow in the report.</footer>
+  </section></div>`;
+  $('#sumAfter').onchange = e => { renderSummary.after = e.target.checked; renderSummary(pane, c); };
+  $('#sumPrint').onclick = () => { const st = document.createElement('style'); st.textContent = '@page{size:landscape;margin:10mm}'; document.head.appendChild(st);
+    const t = document.title; document.title = `${A.client} posture at a glance ${today()}`; print(); document.title = t; st.remove(); };
 }
 function renderAll(pane, c) {
   const byId = (x, y) => x.c.id.localeCompare(y.c.id, undefined, {numeric: true});
