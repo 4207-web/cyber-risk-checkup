@@ -7,7 +7,7 @@
 <title>How scoring works – Assessor portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=2026-12-16g">
+<link rel="stylesheet" href="app.css?v=2026-12-16h">
 <style>
 main{max-width:900px}
 .say{background:#eaf6f0;border-left:4px solid var(--g);border-radius:8px;padding:10px 14px;margin:10px 0}
@@ -24,34 +24,34 @@ code{background:#eef3f5;padding:1px 5px;border-radius:4px}
 </header>
 <main>
 <h1>How scoring works</h1>
-<p class="muted">For the assessor only. This page is not linked from the public site and is hidden from search engines. It explains every number on the Scorecard and in the Report, with plain wording you can use with a client. Green boxes are suggested words for the client.</p>
-<p class="toc card"><a href="#flow">The big picture</a><a href="#scope">Size and scope</a><a href="#points">Points and %</a><a href="#colors">Colors</a><a href="#critical">Critical override</a><a href="#areas">Areas</a><a href="#why">Why this rating box</a><a href="#complete">Completeness check</a><a href="#weights">Weights and check score</a><a href="#fixes">Fix ranking</a><a href="#top">Top 3, Top 10, targets</a><a href="#fields">What goes in each field</a><a href="#report">How the report is built</a><a href="#faq">Client questions</a></p>
+<p class="muted">For the assessor only. Each item we assess is called a <b>safeguard</b> (IDs like PR-01 stay the same). This page is not linked from the public site and is hidden from search engines. It explains every number on the Scorecard and in the Report, with plain wording you can use with a client. Green boxes are suggested words for the client.</p>
+<p class="toc card"><a href="#flow">The big picture</a><a href="#scope">Size and scope</a><a href="#points">Points and %</a><a href="#colors">Colors</a><a href="#critical">Critical override</a><a href="#areas">Areas</a><a href="#why">Why this rating box</a><a href="#complete">Completeness check</a><a href="#weights">Weights and gap score</a><a href="#fixes">Fix ranking</a><a href="#top">Top 3, Top 10, targets</a><a href="#fields">What goes in each field</a><a href="#report">How the report is built</a><a href="#faq">Client questions</a></p>
 
 <section class="card" id="flow"><h2>1. The big picture</h2>
 <ol>
-<li><b>Staff count</b> (Intake) sets the size tier, which decides which checks are in scope.</li>
-<li>You give each in-scope check a <b>rating</b>: Met, Partial, Not met, or N/A where allowed.</li>
+<li><b>Staff count</b> (Intake) sets the size tier, which decides which safeguards are in scope.</li>
+<li>You give each in-scope safeguard a <b>rating</b>: Met, Partial, Not met, or N/A where allowed.</li>
 <li>Ratings become <b>points</b>, and points become a <b>% score</b> for each area and overall.</li>
 <li>The % and any <b>Critical Not met</b> decide the <b>color</b> (Green, Yellow, Red).</li>
-<li>Separately, every Partial or Not met gets a <b>check score</b> from its weight. Those scores rank the <b>fixes</b>, and the ranking gives the Top 3, Top 10 and target dates.</li>
+<li>Separately, every Partial or Not met gets a <b>gap score</b> from its weight. Those scores rank the <b>fixes</b>, and the ranking gives the Top 3, Top 10 and target dates.</li>
 </ol>
 <p>Evidence, evidence status, notes and intake answers <b>never change the % or the color</b>. They feed the Completeness check, which tells you whether you're done, and the report wording.</p>
 <div class="say"><b>Say it this way</b>We checked 69 common protections against what we saw in your business. Each one is met, partly met or not met. The color comes from how many you meet, with one exception: a few protections are so important that missing one makes the result Red on its own.</div>
 </section>
 
 <section class="card" id="scope"><h2>2. Size tier and scope</h2>
-<table><tr><th>Staff</th><th>Tier</th><th>Checks in scope</th></tr>
+<table><tr><th>Staff</th><th>Tier</th><th>Safeguards in scope</th></tr>
 <tr><td>1 to 10</td><td>Small</td><td>All except GV-05, GV-06, PR-15, RS-05, RC-05</td></tr>
 <tr><td>11 to 50</td><td>Medium</td><td>All 69</td></tr>
 <tr><td>51 and up</td><td>Larger</td><td>All 69. Fix effort is one size bigger (S becomes M, M becomes L).</td></tr></table>
-<p>Until a staff count is entered, nothing is in scope and there is no score. Out-of-scope checks are left blank and don't count.</p>
+<p>Until a staff count is entered, nothing is in scope and there is no score. Out-of-scope safeguards are left blank and don't count.</p>
 <h3>Small businesses aren't marked down for being small</h3>
 <p>Two things protect a 1 to 10 person business:</p>
 <ol>
-<li><b>Skipped checks don't count as zeros.</b> The % only counts checks in scope, so leaving out five checks shrinks the total rather than costing points.</li>
-<li><b>A lighter "Met" bar where a check would otherwise need a second person, paperwork or formal training.</b> On these checks the card shows the Small rule with "(applies: Small)":
+<li><b>Skipped safeguards don't count as zeros.</b> The % only counts safeguards in scope, so leaving out five safeguards shrinks the total rather than costing points.</li>
+<li><b>A lighter "Met" bar where a safeguard would otherwise need a second person, paperwork or formal training.</b> On these safeguards the card shows the Small rule with "(applies: Small)":
 <ul>
-<li>Anywhere a check asks for a named person, contact or owner, the business owner or the IT provider counts.</li>
+<li>Anywhere a safeguard asks for a named person, contact or owner, the business owner or the IT provider counts.</li>
 <li>GV-01 owner can be the security owner, nothing in writing (budget still needed). RS-01 one-page plan. RC-04 priorities stated out loud.</li>
 <li>GV-04 one combined policy page. AI-06 AI section in that page.</li>
 <li>PR-10 and AI-08 an owner-led briefing with an attendance list counts as training.</li>
@@ -62,38 +62,38 @@ code{background:#eef3f5;padding:1px 5px;border-radius:4px}
 </ol>
 <p>The colors and the Critical override are the same for every size, so Green means the same thing for a 5-person office and a 45-person one. The protections are still checked; only the proof needed changes.</p>
 <div class="say"><b>Say it this way</b>We don't expect a small office to have a security team or a binder of policies. Where a bigger company would need a written procedure or a second approver, we accept what fits your size, like you checking every payment alert yourself. What we don't relax is the protection itself.</div>
-<div class="say"><b>Say it this way</b>Some checks only make sense for bigger teams, so for a business your size we left those out. You aren't marked down for them.</div>
+<div class="say"><b>Say it this way</b>Some safeguards only make sense for bigger teams, so for a business your size we left those out. You aren't marked down for them.</div>
 </section>
 
 <section class="card" id="points"><h2>3. Points and the % score</h2>
 <table><tr><th>Rating</th><th>Points</th></tr><tr><td>Met</td><td>2</td></tr><tr><td>Partial</td><td>1</td></tr><tr><td>Not met</td><td>0</td></tr><tr><td>N/A or not rated</td><td>Not counted at all</td></tr></table>
-<p><b>Score = points earned ÷ (2 × number of checks rated Met, Partial or Not met).</b></p>
+<p><b>Score = points earned ÷ (2 × number of safeguards rated Met, Partial or Not met).</b></p>
 <p>Example: 46 Met, 11 Partial, 12 Not met. Points earned = 46×2 + 11 = 103. Points possible = 69×2 = 138. Score = 103 ÷ 138 = <b>74.6%</b>.</p>
-<p>One point is worth about 0.7% when all 69 are rated. Partial to Met is +1 point, Not met to Partial +1, Not met to Met +2. Weight (Critical, High, Normal) does <b>not</b> change the %: every check counts the same toward the score. Weight matters for the color (Critical override) and for ranking fixes.</p>
+<p>One point is worth about 0.7% when all 69 are rated. Partial to Met is +1 point, Not met to Partial +1, Not met to Met +2. Weight (Critical, High, Normal) does <b>not</b> change the %: every safeguard counts the same toward the score. Weight matters for the color (Critical override) and for ranking fixes.</p>
 <p>The Scorecard shows one decimal so you can see a single change. The client report rounds to whole numbers.</p>
 <div class="say"><b>Say it this way</b>Each protection is worth two points: two if it's fully in place, one if it's partly there, none if it's missing. Your score is the share of possible points you earned.</div>
 </section>
 
 <section class="card" id="colors"><h2>4. Colors</h2>
 <table><tr><th>Color</th><th>Rule</th></tr>
-<tr><td><span class="pill Green">Green</span></td><td>80% or higher <b>and</b> no Critical check Not met</td></tr>
-<tr><td><span class="pill Yellow">Yellow</span></td><td>50% up to just under 80%, and no Critical check Not met</td></tr>
-<tr><td><span class="pill Red">Red</span></td><td>Under 50%, <b>or</b> any Critical check Not met</td></tr></table>
-<p>A Critical check rated <b>Partial</b> does not force Red or cap the color. Only Not met does.</p>
+<tr><td><span class="pill Green">Green</span></td><td>80% or higher <b>and</b> no Critical safeguard Not met</td></tr>
+<tr><td><span class="pill Yellow">Yellow</span></td><td>50% up to just under 80%, and no Critical safeguard Not met</td></tr>
+<tr><td><span class="pill Red">Red</span></td><td>Under 50%, <b>or</b> any Critical safeguard Not met</td></tr></table>
+<p>A Critical safeguard rated <b>Partial</b> does not force Red or cap the color. Only Not met does.</p>
 <div class="say"><b>Say it this way</b>Green means the basics are in good shape. Yellow means a solid start with real gaps to close. Red means there's a gap serious enough that it should be fixed soon.</div>
 </section>
 
 <section class="card" id="critical"><h2>5. The Critical override</h2>
-<p><span id="critN">16</span> checks are Critical: <span id="critList">AI-01, AI-05, DE-01, GV-01, GV-08, PR-01, PR-02, PR-04, PR-05, PR-16, PR-18, PR-23, RC-01, RC-02, RC-03, RS-01</span>. These are the ones that lead straight to money loss, account takeover or a business stopping. If any of them is Not met, the overall rating <b>and</b> that check's area are Red, whatever the %.</p>
+<p><span id="critN">16</span> safeguards are Critical: <span id="critList">AI-01, AI-05, DE-01, GV-01, GV-08, PR-01, PR-02, PR-04, PR-05, PR-16, PR-18, PR-23, RC-01, RC-02, RC-03, RS-01</span>. These are the ones that lead straight to money loss, account takeover or a business stopping. If any of them is Not met, the overall rating <b>and</b> that safeguard's area are Red, whatever the %.</p>
 <p>That's why a business can score 75% and still be Red. The Scorecard's "Why this rating" box shows the color the score alone would give.</p>
-<div class="say"><b>Say it this way</b>Most of your protections are in place, and your score alone would be Yellow. But one gap, [name the check in plain words], is serious enough that we rate the whole result Red until it's closed. Fixing that one item moves you to Yellow.</div>
+<div class="say"><b>Say it this way</b>Most of your protections are in place, and your score alone would be Yellow. But one gap, [name the safeguard in plain words], is serious enough that we rate the whole result Red until it's closed. Fixing that one item moves you to Yellow.</div>
 </section>
 
 <section class="card" id="areas"><h2>6. Area ratings</h2>
-<p>The 69 checks fall into 7 areas: Govern, Identify, Protect, Detect, Respond, Recover and AI risks. Each area uses the same points, % and color rules, but only with its own checks. A Critical Not met makes only its own area Red (and the overall).</p>
-<p>The overall % is <b>not</b> an average of the area percentages. It's all the points added together, so bigger areas like Protect (27 checks) count more than small ones.</p>
+<p>The 69 safeguards fall into 7 areas: Govern, Identify, Protect, Detect, Respond, Recover and AI risks. Each area uses the same points, % and color rules, but only with its own safeguards. A Critical Not met makes only its own area Red (and the overall).</p>
+<p>The overall % is <b>not</b> an average of the area percentages. It's all the points added together, so bigger areas like Protect (27 safeguards) count more than small ones.</p>
 <p>Each area's one-line finding in the report: Green lists anything still open; Yellow names the two biggest gaps; Red names the Critical gap, or the two biggest gaps if it's Red on score.</p>
-<div class="say"><b>Say it this way</b>We grouped the checks into seven areas so you can see where you're strong and where you're exposed. Your overall result counts every check, so it isn't just the average of the seven colors.</div>
+<div class="say"><b>Say it this way</b>We grouped the safeguards into seven areas so you can see where you're strong and where you're exposed. Your overall result counts every safeguard, so it isn't just the average of the seven colors.</div>
 </section>
 
 <section class="card" id="why"><h2>7. The "Why this rating" box</h2>
@@ -101,38 +101,38 @@ code{background:#eef3f5;padding:1px 5px;border-radius:4px}
 <li><b>Why:</b> the rule that set the color.</li>
 <li><b>Score alone:</b> shown only when a Critical Not met forces Red. It's the color the % would give without the override.</li>
 <li><b>Next color by score:</b> the points needed to reach 50% or 80%.</li>
-<li><b>Checks with the most effect:</b> Critical Not met first, then by weight × gap. "If Met" is how much the % would rise. Click to jump to the check.</li>
+<li><b>Safeguards with the most effect:</b> Critical Not met first, then by weight × gap. "If Met" is how much the % would rise. Click to jump to the safeguard.</li>
 </ul>
 </section>
 
 <section class="card" id="complete"><h2>8. Completeness check</h2>
 <p>These lines don't affect the score. They tell you whether the assessment is finished. All must be 0 before you leave the client.</p>
 <table><tr><th>Line</th><th>What it counts</th></tr>
-<tr><td>Rows without a rating</td><td>In-scope checks with no rating</td></tr>
-<tr><td>Rows without evidence status</td><td>In-scope checks with no Evidence status</td></tr>
-<tr><td>Rows without evidence</td><td>In-scope checks with no evidence text, no extra fields filled in and no screenshot</td></tr>
-<tr><td>Open checks without a Fix ID</td><td>Partial or Not met checks that don't map to a fix (should always be 0)</td></tr>
-<tr><td>Met without required verification</td><td>Tech-check or Document checks rated Met without Evidence status = Verified. Rule: a gap in evidence is never Met.</td></tr>
+<tr><td>Rows without a rating</td><td>In-scope safeguards with no rating</td></tr>
+<tr><td>Rows without evidence status</td><td>In-scope safeguards with no Evidence status</td></tr>
+<tr><td>Rows without evidence</td><td>In-scope safeguards with no evidence text, no extra fields filled in and no screenshot</td></tr>
+<tr><td>Open safeguards without a Fix ID</td><td>Partial or Not met safeguards that don't map to a fix (should always be 0)</td></tr>
+<tr><td>Met without required verification</td><td>Tech-check or Document safeguards rated Met without Evidence status = Verified. Rule: a gap in evidence is never Met.</td></tr>
 <tr><td>N/A used where not allowed</td><td>N/A on anything other than GV-08, PR-05, PR-12, PR-22, PR-27</td></tr>
-<tr><td>Out-of-scope rows that were rated</td><td>Ratings on checks the size tier leaves out</td></tr>
+<tr><td>Out-of-scope rows that were rated</td><td>Ratings on safeguards the size tier leaves out</td></tr>
 <tr><td>Intake answers or document statuses missing</td><td>Required intake answers and document statuses left blank (optional fields don't count)</td></tr></table>
 <p>Click a line with a number to see which items it means.</p>
 </section>
 
-<section class="card" id="weights"><h2>9. Weights and the check score</h2>
-<p>Each open check (Partial or Not met) gets a <b>check score = weight × gap</b>.</p>
+<section class="card" id="weights"><h2>9. Weights and the gap score</h2>
+<p>Each open safeguard (Partial or Not met) gets a <b>gap score = weight × gap</b>.</p>
 <table><tr><th>Weight</th><th>Value</th><th></th><th>Gap</th><th>Value</th></tr>
 <tr><td>Critical</td><td>5</td><td></td><td>Not met</td><td>2</td></tr>
 <tr><td>High</td><td>3</td><td></td><td>Partial</td><td>1</td></tr>
 <tr><td>Normal</td><td>1</td><td></td><td>Met / N/A</td><td>0</td></tr></table>
-<p>So a Critical Not met scores 10, a High Not met 6, a Critical Partial 5, a High Partial 3, a Normal Not met 2, a Normal Partial 1. The check score is used only to rank fixes. It does not change the %.</p>
+<p>So a Critical Not met scores 10, a High Not met 6, a Critical Partial 5, a High Partial 3, a Normal Not met 2, a Normal Partial 1. The gap score is used only to rank fixes. It does not change the %.</p>
 </section>
 
 <section class="card" id="fixes"><h2>10. Fix ranking</h2>
-<p>Each check points to one fix in the fix library (F01 to F31). Several checks can share a fix. A fix is in the list if any of its checks is open. Fixes are ranked by, in order:</p>
+<p>Each safeguard points to one fix in the fix library (F01 to F31). Several safeguards can share a fix. A fix is in the list if any of its safeguards is open. Fixes are ranked by, in order:</p>
 <ol>
-<li><b>Highest check score</b> among its open checks (the worst gap it closes).</li>
-<li><b>Total check score</b> of all its open checks (how much it closes overall).</li>
+<li><b>Highest gap score</b> among its open safeguards (the worst gap it closes).</li>
+<li><b>Total gap score</b> of all its open safeguards (how much it closes overall).</li>
 <li><b>Effort:</b> smaller first (S, then M, then L).</li>
 <li><b>Type of loss</b> it prevents, in this order: money loss, account takeover, ransomware or outage, data exposure, detection and response, governance.</li>
 <li>Fix number, lowest first (only to break an exact tie).</li>
@@ -151,11 +151,11 @@ code{background:#eef3f5;padding:1px 5px;border-radius:4px}
 <div class="say"><b>Say it this way</b>You don't need to do everything at once. These three come first because they close your most serious gaps. Do them in the next 30 days, and the rest follow over the next few months.</div>
 </section>
 
-<section class="card" id="fields"><h2>12. What goes in each field of a check</h2>
+<section class="card" id="fields"><h2>12. What goes in each field of a safeguard</h2>
 <table><tr><th>Field</th><th>What to put there</th><th>Where it shows</th></tr>
 <tr><td>Rating</td><td>Met, Partial, Not met (or N/A where allowed), strictly by the Met if / Partial if / Not met if rules on the card.</td><td>Scores, colors, report</td></tr>
 <tr><td>Evidence status</td><td>Verified = you saw it yourself (screen, document, lookup). Told only = the client said so but you couldn't see it. Not collected = you couldn't get it.</td><td>Report ("What we saw" and "Items we couldn't verify")</td></tr>
-<tr><td>Extra boxes (on some checks)</td><td>The specific facts the check asks for, such as registrar and expiry date.</td><td>Report "What we saw" and External view</td></tr>
+<tr><td>Extra boxes (on some safeguards)</td><td>The specific facts the safeguard asks for, such as registrar and expiry date.</td><td>Report "What we saw" and External view</td></tr>
 <tr><td>Evidence (facts only)</td><td>What you saw, read or were shown, written so a stranger could check it. No opinions, no advice. Example: "EasyDMARC: SPF record found, 3 lookups, ends in -all."</td><td>Report "What we saw"</td></tr>
 <tr><td>Client-specific detail</td><td>Only for Partial or Not met: the name, product, number or place the fix needs for this client, written as what to do. Example: "Turn on DKIM for mainstreet.com in Microsoft 365." Leave it blank for Met. Don't repeat the evidence here.</td><td>Report: under the finding ("For client") and under the matching Top 10 fix</td></tr>
 <tr><td>Assessor notes</td><td>Anything private: reminders, follow-ups, context, who told you what.</td><td>Never in the report (Excel export only)</td></tr>
@@ -165,19 +165,19 @@ code{background:#eef3f5;padding:1px 5px;border-radius:4px}
 <section class="card" id="report"><h2>13. How the report is built</h2>
 <p>The report is assembled, not written. Every sentence comes from the rules file or from your fields, so two assessors with the same ratings get the same report.</p>
 <table><tr><th>Report part</th><th>Where it comes from</th></tr>
-<tr><td>Owner summary: area Findings</td><td>"X of Y checks met" plus fixed gap statements (one per check, in the rules file): <b>Green</b> names the biggest remaining gap, if any. <b>Yellow</b> names the two biggest gaps. <b>Red</b> names the Critical gap that made it Red, or the two biggest gaps if it's Red on score. "Biggest" = highest check score (weight × gap).</td></tr>
+<tr><td>Owner summary: area Findings</td><td>"X of Y safeguards met" plus fixed gap statements (one per safeguard, in the rules file): <b>Green</b> names the biggest remaining gap, if any. <b>Yellow</b> names the two biggest gaps. <b>Red</b> names the Critical gap that made it Red, or the two biggest gaps if it's Red on score. "Biggest" = highest gap score (weight × gap).</td></tr>
 <tr><td>Do these 3 first</td><td>Fix ranks 1 to 3 from the fix ranking (section 10), with effort and cost from the fix library.</td></tr>
-<tr><td>What's working</td><td>Up to 6 Critical or High checks rated Met, in checklist order.</td></tr>
-<tr><td>Top 10 fix list</td><td>Fix ranks 1 to 10 with target dates. Each fix shows its fixed steps, your Client-specific detail from every check it covers, and (for the top 3) why it matters.</td></tr>
-<tr><td>Findings by area</td><td>Every in-scope check rated <b>Partial or Not met</b> gets a finding, biggest check score first. Met checks are listed by name in one line. N/A and unrated checks are left out. Each finding: Finding = gap statement (rules); What we saw = your extra boxes + Evidence + evidence status; Why it matters = scenario (rules); Rating because = the rule that matches your rating; Fixed by = fix title; For client = your Client-specific detail. On screen each area also has an expandable list of all its checks, and check IDs link to the check. IDs and the list are not printed.</td></tr>
-<tr><td>External view</td><td>The public-facing checks PR-23 to PR-27, ID-06 and ID-07 once rated: rating + extra boxes + Evidence.</td></tr>
-<tr><td>Items we couldn't verify</td><td>Checks rated Partial or Not met whose Evidence status is Told only or Not collected.</td></tr>
+<tr><td>What's working</td><td>Up to 6 Critical or High safeguards rated Met, in checklist order.</td></tr>
+<tr><td>Top 10 fix list</td><td>Fix ranks 1 to 10 with target dates. Each fix shows its fixed steps, your Client-specific detail from every safeguard it covers, and (for the top 3) why it matters.</td></tr>
+<tr><td>Findings by area</td><td>Every in-scope safeguard rated <b>Partial or Not met</b> gets a finding, biggest gap score first. Met safeguards are listed by name in one line. N/A and unrated safeguards are left out. Each finding: Finding = gap statement (rules); What we saw = your extra boxes + Evidence + evidence status; Why it matters = scenario (rules); Rating because = the rule that matches your rating; Fixed by = fix title; For client = your Client-specific detail. On screen each area also has an expandable list of all its safeguards, and safeguard IDs link to the safeguard. IDs and the list are not printed.</td></tr>
+<tr><td>External view</td><td>The public-facing safeguards PR-23 to PR-27, ID-06 and ID-07 once rated: rating + extra boxes + Evidence.</td></tr>
+<tr><td>Items we couldn't verify</td><td>Safeguards rated Partial or Not met whose Evidence status is Told only or Not collected.</td></tr>
 <tr><td>Remaining fixes</td><td>Fix ranks 11 and up (target: next 6 months).</td></tr>
-<tr><td>Appendix</td><td>Every in-scope check, by ID, with rating, evidence status and NIST code.</td></tr></table>
+<tr><td>Appendix</td><td>Every in-scope safeguard, by ID, with rating, evidence status and NIST code.</td></tr></table>
 </section>
 
 <section class="card" id="faq"><h2>14. Questions clients ask</h2>
-<p><b>"We meet most of the checks. Why are we Red?"</b><br>One of the gaps is on our short list of Critical items, where one miss can cost real money or stop the business. Any of those missing makes the result Red. Close it and you move to the color your score earns.</p>
+<p><b>"We meet most of the safeguards. Why are we Red?"</b><br>One of the gaps is on our short list of Critical items, where one miss can cost real money or stop the business. Any of those missing makes the result Red. Close it and you move to the color your score earns.</p>
 <p><b>"How do we get to Green?"</b><br>Close every Critical gap, and reach 80% of the possible points. The Top 3 and Top 10 are the fastest way there. The Scorecard tells you how many points you're short.</p>
 <p><b>"Why didn't our score move when we sent you the document?"</b><br>The score counts only the ratings. A document helps only if it changes a rating, for example from Partial to Met.</p>
 <p><b>"Why is something marked Not met when we said we do it?"</b><br>For technical items and documents we have to see it to mark it Met. If we couldn't verify it on the day, it stays Partial or Not met. That keeps every result consistent.</p>

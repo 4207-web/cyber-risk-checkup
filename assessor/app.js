@@ -185,9 +185,9 @@ function compute(a) {
     const critGap = critRow ? critRow.c.gap : '';
     let sentence = '';
     if (rating && scored) {
-      if (rating === 'Green') sentence = top ? `${met} of ${scored} checks met. Remaining gap: ${top}` : `All ${scored} checks met.`;
-      else if (rating === 'Yellow') sentence = `${met} of ${scored} checks met. Biggest gaps: ${top}${second ? ' ' + second : ''}`;
-      else sentence = critGap ? `Red because: ${critGap} ${met} of ${scored} checks met.` : `Only ${met} of ${scored} checks met. Biggest gaps: ${top}${second ? ' ' + second : ''}`;
+      if (rating === 'Green') sentence = top ? `${met} of ${scored} safeguards met. Remaining gap: ${top}` : `All ${scored} safeguards met.`;
+      else if (rating === 'Yellow') sentence = `${met} of ${scored} safeguards met. Biggest gaps: ${top}${second ? ' ' + second : ''}`;
+      else sentence = critGap ? `Red because: ${critGap} ${met} of ${scored} safeguards met.` : `Only ${met} of ${scored} safeguards met. Biggest gaps: ${top}${second ? ' ' + second : ''}`;
     }
     return {name, met, part, nm, na, unrated, crit, scored, score, rating, sentence, rows: rs};
   });
@@ -224,7 +224,7 @@ function compute(a) {
     ['Rows without a rating', ins.filter(r => !r.v.rating).length],
     ['Rows without evidence status', ins.filter(r => !r.v.evStatus).length],
     ['Rows without evidence', ins.filter(r => !hasEvidence(r)).length],
-    ['Open checks without a Fix ID', rows.filter(r => r.score > 0 && !r.c.fixId).length],
+    ['Open safeguards without a Fix ID', rows.filter(r => r.score > 0 && !r.c.fixId).length],
     ['Met without required verification', ins.filter(r => r.v.rating === 'Met' && (r.c.method === 'Tech check' || r.c.method === 'Document') && r.v.evStatus !== 'Verified').length],
     ['N/A used where not allowed', ins.filter(r => r.v.rating === 'N/A' && !RULES.naAllowed.includes(r.c.id)).length],
     ['Out-of-scope rows that were rated', rows.filter(r => r.inScope === false && r.v.rating).length],
@@ -371,12 +371,12 @@ const hasEvidence = r => !!String(r.v.evidence || '').trim() || extraText(r.c, r
 function renderAssessment() {
   const c = compute(A);
   const sess = s => { const rs = c.rows.filter(r => r.c.session === s && r.inScope !== false); return `${rs.filter(r => r.v.rating).length}/${rs.length}`; };
-  const tabs = [['intake', 'Intake'], ...SESSIONS.map((s, i) => ['s' + (i + 1), s.replace(/^\d /, (i + 1) + '. '), sess(s)]), ['all', 'All checks'], ['score', 'Scorecard'], ['report', 'Report']];
+  const tabs = [['intake', 'Intake'], ...SESSIONS.map((s, i) => ['s' + (i + 1), s.replace(/^\d /, (i + 1) + '. '), sess(s)]), ['all', 'All safeguards'], ['score', 'Scorecard'], ['report', 'Report']];
   const frozen = A.status === 'Final';
   $('#app').innerHTML = `
   <div class="ahead noprint">
     <div><a href="#" class="muted">← My assessments</a><h1>${esc(A.client)} ${frozen ? '<span class="pill final">Final</span>' : ''}</h1>
-    <span class="muted">${c.tier ? c.tier + ' tier' : 'Enter the staff count on Intake to set the size tier'} · ${c.rated} of ${c.inScopeCount || '–'} in-scope checks rated</span></div>
+    <span class="muted">${c.tier ? c.tier + ' tier' : 'Enter the staff count on Intake to set the size tier'} · ${c.rated} of ${c.inScopeCount || '–'} in-scope safeguards rated</span></div>
     <div class="row" style="margin:0">
       <button class="b ghost small" id="fileBtn">Save to file</button>
       <button class="b ghost small" id="xlsBtn">Export to Excel</button>
@@ -411,18 +411,20 @@ document.addEventListener('click', e => {
 });
 function renderAll(pane, c) {
   const byId = (x, y) => x.c.id.localeCompare(y.c.id, undefined, {numeric: true});
-  const f = renderAll.f || (renderAll.f = {area: '', rating: '', q: ''});
+  const f = renderAll.f || (renderAll.f = {area: '', rating: '', q: '', sort: 'ID'});
+  const WO = {Critical: 0, High: 1, Normal: 2};
+  const order = f.sort === 'Weight (Critical first)' ? (x, y) => (WO[x.c.weight] - WO[y.c.weight]) || byId(x, y) : f.sort === 'Gap score (biggest first)' ? (x, y) => (y.score - x.score) || (WO[x.c.weight] - WO[y.c.weight]) || byId(x, y) : byId;
   const sel = (k, opts, label) => `<label style="display:inline-grid;margin-right:10px">${label}<select data-allf="${k}"><option value="">All</option>${opts.map(o => `<option ${f[k] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`;
-  const shown = c.rows.slice().sort(byId).filter(r => (!f.area || r.c.area === f.area) && (!f.rating || (f.rating === 'Not rated' ? !r.v.rating && r.inScope !== false : f.rating === 'Not in scope' ? r.inScope === false : r.v.rating === f.rating))
+  const shown = c.rows.slice().sort(order).filter(r => (!f.area || r.c.area === f.area) && (!f.rating || (f.rating === 'Not rated' ? !r.v.rating && r.inScope !== false : f.rating === 'Not in scope' ? r.inScope === false : r.v.rating === f.rating))
     && (!f.q || (r.c.id + ' ' + r.c.check).toLowerCase().includes(f.q.toLowerCase())));
   const sess = r => SESSIONS.indexOf(r.c.session) + 1;
-  pane.innerHTML = `<div class="card"><h2>All checks</h2><p class="muted">Every check in one list, by ID. Read-only: click an ID to open the check on its session tab and edit it there.</p>
-  <div class="row" style="align-items:end">${sel('area', AREAS, 'Area')}${sel('rating', ['Met', 'Partial', 'Not met', 'N/A', 'Not rated', 'Not in scope'], 'Rating')}
+  pane.innerHTML = `<div class="card"><h2>All safeguards</h2><p class="muted">Every safeguard in one list. Sort by weight to see which rank highest; gap score = weight × gap (Critical 5, High 3, Normal 1; Not met ×2, Partial ×1) and drives the fix ranking. Read-only: click an ID to open the safeguard on its session tab and edit it there.</p>
+  <div class="row" style="align-items:end">${sel('area', AREAS, 'Area')}${sel('rating', ['Met', 'Partial', 'Not met', 'N/A', 'Not rated', 'Not in scope'], 'Rating')}<label style="display:inline-grid;margin-right:10px">Sort by<select data-allf="sort">${['ID', 'Weight (Critical first)', 'Gap score (biggest first)'].map(o => `<option ${f.sort === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
   <label style="display:inline-grid;min-width:220px">Search<input data-allf="q" value="${esc(f.q)}" placeholder="ID or words"></label><span class="muted">${shown.length} of ${c.rows.length} shown</span></div>
-  <div class="scroll"><table class="all"><thead><tr><th>ID</th><th>Check</th><th>Area</th><th>Session</th><th>Weight</th><th>Rating</th><th>Evidence status</th><th>Evidence</th><th>Client-specific detail</th><th>Assessor notes</th><th>Files</th></tr></thead><tbody>
-  ${shown.map(r => `<tr class="${r.inScope === false ? 'oos' : ''}"><td><a href="#a/${A.id}/s${sess(r)}" data-jump="${r.c.id}">${r.c.id}</a></td><td>${esc(r.c.check)}</td><td>${esc(r.c.area)}</td><td>${sess(r)}</td><td>${r.c.weight}</td>
+  <div class="scroll"><table class="all"><thead><tr><th>ID</th><th>Safeguard</th><th>Area</th><th>Session</th><th>Weight</th><th>Rating</th><th>Gap score</th><th>Evidence status</th><th>Evidence</th><th>Client-specific detail</th><th>Assessor notes</th><th>Files</th></tr></thead><tbody>
+  ${shown.map(r => `<tr class="${r.inScope === false ? 'oos' : ''}"><td><a href="#a/${A.id}/s${sess(r)}" data-jump="${r.c.id}">${r.c.id}</a></td><td>${esc(r.c.check)}</td><td>${esc(r.c.area)}</td><td>${sess(r)}</td><td><span class="pill ${r.c.weight}">${r.c.weight}</span></td>
     <td>${r.inScope === false ? '<span class="muted">Not in scope</span>' : r.v.rating ? `<span class="pill r-${r.v.rating.replace(/\W/g, '')}">${esc(r.v.rating)}</span>` : '<span class="muted">Not rated</span>'}</td>
-    <td>${esc(r.v.evStatus || '')}</td><td>${esc(extraText(r.c, r.v).concat(r.v.evidence ? [r.v.evidence] : []).join('. '))}</td><td>${esc(r.v.detail || '')}</td><td>${esc(r.v.notes || '')}</td><td>${(r.v.files || []).length || ''}</td></tr>`).join('')}
+    <td>${r.score || ''}</td><td>${esc(r.v.evStatus || '')}</td><td>${esc(extraText(r.c, r.v).concat(r.v.evidence ? [r.v.evidence] : []).join('. '))}</td><td>${esc(r.v.detail || '')}</td><td>${esc(r.v.notes || '')}</td><td>${(r.v.files || []).length || ''}</td></tr>`).join('')}
   </tbody></table></div></div>`;
   pane.querySelectorAll('[data-allf]').forEach(el => {
     const go = () => { f[el.dataset.allf] = el.value; renderAll(pane, c); const n = pane.querySelector(`[data-allf="${el.dataset.allf}"]`); if (el.tagName === 'INPUT' && n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
@@ -432,10 +434,10 @@ function renderAll(pane, c) {
 
 function renderIntake(pane, c, frozen) {
   pane.innerHTML = `<fieldset ${frozen ? 'disabled' : ''}>
-  <div class="card"><h2>Client intake</h2><p class="muted">Fill every answer before the first interview. Write "None" rather than leaving a blank. Enter the staff count first: it sets the size tier and which checks are in scope.</p>
+  <div class="card"><h2>Client intake</h2><p class="muted">Fill every answer before the first interview. Write "None" rather than leaving a blank. Enter the staff count first: it sets the size tier and which safeguards are in scope.</p>
   ${RULES.intake.map(f => `<label>${esc(f.label)} <small class="muted" style="font-weight:400">${esc(f.why)}</small>
     ${f.optional ? '' : ''}${f.key === 'r4' ? `<input data-in="${f.key}" inputmode="numeric" value="${esc(A.intake[f.key])}">` : `<input data-in="${f.key}" value="${esc(A.intake[f.key])}">`}</label>`).join('')}
-  <p id="tierNote" class="note">${c.tier ? `Size tier: <b>${c.tier}</b> (Small 1 to 10, Medium 11 to 50, Larger 51+).${c.tier === 'Small' ? ' GV-05, GV-06, PR-15, RS-05 and RC-05 are not assessed. The owner or IT provider counts wherever a check asks for a named person.' : ''}` : 'Size tier appears once the staff count is entered.'}</p>
+  <p id="tierNote" class="note">${c.tier ? `Size tier: <b>${c.tier}</b> (Small 1 to 10, Medium 11 to 50, Larger 51+).${c.tier === 'Small' ? ' GV-05, GV-06, PR-15, RS-05 and RC-05 are not assessed. The owner or IT provider counts wherever a safeguard asks for a named person.' : ''}` : 'Size tier appears once the staff count is entered.'}</p>
   </div>
   <div class="card"><h2>Document request</h2><p class="muted">Send with the intake form; mark each one before the interview.</p>${RULES.docsNote ? `<p class="note">${esc(RULES.docsNote)}</p>` : ''}
   <div class="scroll"><table><thead><tr><th>Document</th><th>Used for</th><th>Status</th></tr></thead><tbody>
@@ -443,7 +445,7 @@ function renderIntake(pane, c, frozen) {
   </tbody></table></div></div></fieldset>`;
   pane.addEventListener('input', e => {
     const k = e.target.dataset.in;
-    if (k) { A.intake[k] = e.target.value; if (k === 'r3' && e.target.value.trim()) A.client = e.target.value.trim(); touch(); if (k === 'r4') { const t = tierOf(A); $('#tierNote').innerHTML = t ? `Size tier: <b>${t}</b>. Reopen a session tab to see which checks are in scope.` : 'Size tier appears once the staff count is entered.'; } }
+    if (k) { A.intake[k] = e.target.value; if (k === 'r3' && e.target.value.trim()) A.client = e.target.value.trim(); touch(); if (k === 'r4') { const t = tierOf(A); $('#tierNote').innerHTML = t ? `Size tier: <b>${t}</b>. Reopen a session tab to see which safeguards are in scope.` : 'Size tier appears once the staff count is entered.'; } }
   });
   pane.addEventListener('change', e => { const k = e.target.dataset.doc; if (k) { A.docs[k] = e.target.value; touch(); } });
 }
@@ -467,9 +469,9 @@ function checkCard(r, tier, frozen) {
   const open = !v.rating;
   return `<article class="chk ${cls}" id="c-${c.id}">
   <header><b>${c.id}</b><span class="t">${esc(c.check)}</span>
-    <span class="pill ${c.weight}">${c.weight}</span><span class="pill">${esc(c.method)}</span>${r.score ? `<span class="pill">Score ${r.score}</span>` : ''}</header>
+    <span class="pill ${c.weight}">${c.weight}</span><span class="pill">${esc(c.method)}</span>${r.score ? `<span class="pill">Gap score ${r.score}</span>` : ''}</header>
   ${r.inScope === false ? `<p class="muted">Not assessed for ${tier} businesses.</p>` : ''}
-  ${r.inScope === null ? '<p class="note">Enter the staff count on Intake to confirm this check is in scope.</p>' : ''}
+  ${r.inScope === null ? '<p class="note">Enter the staff count on Intake to confirm this safeguard is in scope.</p>' : ''}
   <details class="more" ${open && r.inScope !== false ? 'open' : ''}><summary>Steps and rating rules</summary>
     <div class="steps"><b>Steps (do exactly this)</b>${esc(c.steps)}</div>
     <div class="rules"><div class="m"><b>Met if (all must be true)</b>${esc(c.metIf)}</div><div class="p"><b>Partial if</b>${esc(c.partialIf)}</div><div class="n"><b>Not met if</b>${esc(c.notMetIf)}</div></div>
@@ -545,7 +547,7 @@ document.addEventListener('paste', e => {
 });
 function renderSession(pane, c, session, frozen) {
   const rs = c.rows.filter(r => r.c.session === session);
-  let html = `<div class="card"><h2>${esc(session.replace(/^\d /, ''))}</h2><p class="muted">${sessionHint(session)}</p>${c.tier === 'Small' && RULES.smallRule ? `<p class="note"><b>Small business:</b> ${esc(RULES.smallRule.replace(/^Small \(1 to 10 staff\): /, ''))} Checks with a lighter Small bar show "(applies: Small)".</p>` : ''}</div>`;
+  let html = `<div class="card"><h2>${esc(session.replace(/^\d /, ''))}</h2><p class="muted">${sessionHint(session)}</p>${c.tier === 'Small' && RULES.smallRule ? `<p class="note"><b>Small business:</b> ${esc(RULES.smallRule.replace(/^Small \(1 to 10 staff\): /, ''))} Safeguards with a lighter Small bar show "(applies: Small)".</p>` : ''}</div>`;
   let area = '';
   for (const r of rs) {
     if (r.c.area !== area) { area = r.c.area; html += `<h3 class="area-h">${esc(area)}</h3>`; }
@@ -596,7 +598,7 @@ function refreshCard(id) {
 }
 function sessionHint(s) {
   return {
-    '1 Pre-work': 'No client time. Public checks using the domain and website from Intake. Tech check rows can be Met only when Verified (screenshot).',
+    '1 Pre-work': 'No client time. Public lookups using the domain and website from Intake. Tech check rows can be Met only when Verified (screenshot).',
     '2 Documents': 'No client time. Rate from the documents received. If a document was Not received, write "Ask in Session 3" in Assessor notes and leave the row unrated until then.',
     '3 Owner interview': 'About 60 minutes. Collect any missing documents first and finish open Session 2 rows. Read each Steps question word for word and rate each row before moving on.',
     '4 Finance interview': 'About 15 minutes with the person who pays the bills (Intake: person who pays bills).',
@@ -609,10 +611,10 @@ function sessionHint(s) {
 function ratingReason(x) {
   if (x.score == null) return 'Nothing rated yet.';
   const critRows = x.rows.filter(r => r.v.rating === 'Not met' && r.c.weight === 'Critical');
-  if (critRows.length) return `Red because ${critRows.length === 1 ? 'a Critical check is' : critRows.length + ' Critical checks are'} Not met (${critRows.map(r => r.c.id).join(', ')}). Any Critical Not met makes it Red, whatever the score${x.score < .5 ? ` (the score, ${pct1(x.score)}, is also under 50%)` : ''}.`;
+  if (critRows.length) return `Red because ${critRows.length === 1 ? 'a Critical safeguard is' : critRows.length + ' Critical safeguards are'} Not met (${critRows.map(r => r.c.id).join(', ')}). Any Critical Not met makes it Red, whatever the score${x.score < .5 ? ` (the score, ${pct1(x.score)}, is also under 50%)` : ''}.`;
   if (x.score < .5) return `Red because the score is ${pct1(x.score)}, under 50%.`;
   if (x.score < .8) return `Yellow because the score is ${pct1(x.score)}, at least 50% but under 80%.`;
-  return `Green: ${pct1(x.score)} with no Critical check Not met.`;
+  return `Green: ${pct1(x.score)} with no Critical safeguard Not met.`;
 }
 function whyCard(c) {
   const o = c.overall; if (o.score == null) return '';
@@ -631,9 +633,9 @@ function whyCard(c) {
     .map(r => ({r, gain: r.v.rating === 'Not met' ? 2 : 1, crit: r.v.rating === 'Not met' && r.c.weight === 'Critical'}))
     .sort((x, y) => (y.crit - x.crit) || (WPTS[y.r.c.weight] * y.gain - WPTS[x.r.c.weight] * x.gain) || x.r.c.id.localeCompare(y.r.c.id)).slice(0, 8);
   return `<div class="card why"><h2>Why this rating</h2><p class="noprint"><a class="b ghost small" href="how-scoring-works.html" target="_blank" rel="noopener">How scoring works (assessor guide)</a></p><ul>${lines.join('')}</ul>
-  ${movers.length ? `<h3>Checks with the most effect</h3><div class="scroll"><table><thead><tr><th>Check</th><th>Area</th><th>Weight</th><th>Now</th><th>If Met</th><th>Fix</th></tr></thead><tbody>
+  ${movers.length ? `<h3>Safeguards with the most effect</h3><div class="scroll"><table><thead><tr><th>Safeguard</th><th>Area</th><th>Weight</th><th>Now</th><th>If Met</th><th>Fix</th></tr></thead><tbody>
   ${movers.map(({r, gain, crit}) => `<tr${crit ? ' class="critrow"' : ''}><td><a href="#a/${A.id}/s${sess(r)}" data-jump="${r.c.id}">${r.c.id}</a> ${esc(r.c.check)}</td><td>${esc(r.c.area)}</td><td><span class="pill ${r.c.weight}">${r.c.weight}</span></td><td>${r.v.rating}</td><td>+${(gain*100/possible).toFixed(1)}%${crit ? ' and lifts the forced Red' : ''}</td><td>${esc(r.c.fixId || '')}</td></tr>`).join('')}
-  </tbody></table></div><p class="muted">Critical Not met items first, then by weight. Click a check to jump to it.</p>` : ''}</div>`;
+  </tbody></table></div><p class="muted">Critical Not met items first, then by weight. Click a safeguard to jump to it.</p>` : ''}</div>`;
 }
 function renderScore(pane, c) {
   pane.innerHTML = `
@@ -644,7 +646,7 @@ function renderScore(pane, c) {
   ${whyCard(c)}
   <div class="card"><h2>Completeness check (all must be 0 before you leave)</h2><p class="muted noprint"><a href="how-scoring-works.html#complete" target="_blank" rel="noopener">What each line means</a></p>
   <div class="row noprint"><span class="muted">Calculated ${new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'})} from your latest entries.</span><button class="b ghost small" id="recalc">Recalculate</button></div>
-  ${!c.tier ? '<p class="warn">Enter the staff count on Intake first. Until then no check is in scope.</p>' : ''}
+  ${!c.tier ? '<p class="warn">Enter the staff count on Intake first. Until then no safeguard is in scope.</p>' : ''}
   <table>${c.comp.map(([l, n], i) => { const items = compItems(c, i); return `<tr><td>${items.length ? `<details class="more"><summary>${esc(l)}</summary><ul>${items.join('')}</ul></details>` : esc(l)}</td><td class="${n ? 'nz' : 'zero'}">${n}</td></tr>`; }).join('')}</table>
   </div>
   <div class="card"><h2>Score by area</h2><div class="scroll"><table><thead><tr><th>Area</th><th>Rating</th><th>Score</th><th>Met</th><th>Partial</th><th>Not met</th><th>N/A</th><th>Not rated yet</th><th>Critical not met</th><th>Why</th></tr></thead><tbody>
@@ -697,7 +699,7 @@ function reportHTML(c) {
   <p>Report date ${I('r19') || today()} · Assessment ${I('r18')} · Prepared by ${I('r20')}</p>
   <h2>Owner summary</h2>
   <p class="overall">Overall rating: <span class="pill ${c.overall.rating}">${c.overall.rating}</span> (${pct(c.overall.score)})</p>
-  <p>${client} meets ${c.overall.met} of ${c.overall.scored} checks. ${n('Red')} of 7 areas are Red, ${n('Yellow')} are Yellow and ${n('Green')} are Green.${top3.length ? ` The ${top3.length === 3 ? 'three' : top3.length === 2 ? 'two' : 'one'} fix${top3.length > 1 ? 'es' : ''} below close${top3.length > 1 ? '' : 's'} ${closedTop3} gap${closedTop3 === 1 ? '' : 's'}, including ${critClosed} of your ${critOpen} most serious ones.` : ''}</p>
+  <p>${client} meets ${c.overall.met} of ${c.overall.scored} safeguards. ${n('Red')} of 7 areas are Red, ${n('Yellow')} are Yellow and ${n('Green')} are Green.${top3.length ? ` The ${top3.length === 3 ? 'three' : top3.length === 2 ? 'two' : 'one'} fix${top3.length > 1 ? 'es' : ''} below close${top3.length > 1 ? '' : 's'} ${closedTop3} gap${closedTop3 === 1 ? '' : 's'}, including ${critClosed} of your ${critOpen} most serious ones.` : ''}</p>
   <table><thead><tr><th>Area</th><th>Rating</th><th>Finding</th></tr></thead><tbody>
   ${c.areas.map(a => `<tr><td><a href="#area-${a.name.replace(/\W+/g, '-')}" data-area="1">${a.name}</a></td><td>${a.rating ? `<span class="pill ${a.rating}">${a.rating}</span>` : '–'}</td><td>${esc(a.sentence)}</td></tr>`).join('')}</tbody></table>
   ${top3.length ? `<h3 style="margin-top:18px">Do these ${top3.length === 3 ? 'three' : top3.length} first (30 days)</h3><ol>${top3.map(x => `<li><b>${esc(x.f.title)}</b> – effort: ${effortWord(x.effort)}, cost: ${esc(x.f.cost)}</li>`).join('')}</ol>` : ''}
@@ -710,7 +712,7 @@ function reportHTML(c) {
 
   <h2 class="pb">Posture report</h2>
   <h3>1. About this assessment</h3>
-  <p>Assessment dates: ${I('r18')}. Interviewed: ${I('r17')}. The checkup covered ${c.inScopeCount} checks across seven areas, sized for a ${c.tier} business, using interviews, documents, public lookups and settings shown on screen.</p>
+  <p>Assessment dates: ${I('r18')}. Interviewed: ${I('r17')}. The checkup covered ${c.inScopeCount} safeguards across seven areas, sized for a ${c.tier} business, using interviews, documents, public lookups and settings shown on screen.</p>
   <h3>2. Your business at a glance</h3>
   <table><tbody>
   ${[['Staff', `${I('r4')} (${c.tier})`], ['Locations', `${I('r6c')}${A.intake.r6a ? ' (primary: ' + I('r6a') + ')' : ''}`], ['Users with remote access', I('r7')], ['Email platform', I('r8')], ['Email security provider', I('r8b')], ['Email domain(s)', I('r9')], ['Website', I('r10')], ['IT provider', I('r12')], ['Cyber insurer', I('r15')], ['Accounting software', I('r16a')], ['Payroll / HR', I('r16p')], ['Industry and other key apps', I('r16i')]].map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}
@@ -720,7 +722,7 @@ function reportHTML(c) {
     const open = a.rows.filter(r => r.score > 0).sort((x, y) => y.score - x.score);
     const met = a.rows.filter(r => r.v.rating === 'Met');
     return `<section class="area-block" id="area-${a.name.replace(/\W+/g, '-')}"><h3>${a.name}: <span class="pill ${a.rating}">${a.rating || '–'}</span> (${pct(a.score)})</h3><p>${esc(a.sentence)}</p>
-      <details class="more noprint"><summary>All ${a.rows.length} checks in ${a.name} (assessor view, not printed)</summary><table class="mini"><thead><tr><th>Check</th><th>Rating</th><th>Evidence status</th><th>Weight</th></tr></thead><tbody>
+      <details class="more noprint"><summary>All ${a.rows.length} safeguards in ${a.name} (assessor view, not printed)</summary><table class="mini"><thead><tr><th>Safeguard</th><th>Rating</th><th>Evidence status</th><th>Weight</th></tr></thead><tbody>
       ${a.rows.slice().sort((x, y) => x.c.id.localeCompare(y.c.id, undefined, {numeric: true})).map(r => `<tr><td>${checkLink(r)}${esc(r.c.check)}</td><td>${r.v.rating ? `<span class="pill r-${r.v.rating.replace(/\W/g, '')}">${esc(r.v.rating)}</span>` : '<span class="muted">Not rated</span>'}</td><td>${esc(r.v.evStatus || '')}</td><td>${r.c.weight}</td></tr>`).join('')}</tbody></table></details>
       ${open.map(finding).join('')}
       ${met.length ? `<p><span class="lbl">Met:</span> ${met.map(r => checkLink(r) + esc(r.c.check)).join('; ')}</p>` : ''}</section>`;
@@ -735,7 +737,7 @@ function reportHTML(c) {
   <p>${esc(RULES.limitsText.replace(/\{client\}/g, A.client))}</p>
 
   <h2 class="pb">Appendix: full checklist</h2>
-  <table class="appendix"><thead><tr><th>ID</th><th>Check</th><th>Area</th><th>Weight</th><th>Rating</th><th>Evidence status</th><th>NIST CSF</th></tr></thead><tbody>
+  <table class="appendix"><thead><tr><th>ID</th><th>Safeguard</th><th>Area</th><th>Weight</th><th>Rating</th><th>Evidence status</th><th>NIST CSF</th></tr></thead><tbody>
   ${c.rows.filter(r => r.inScope).sort((x, y) => x.c.id.localeCompare(y.c.id, undefined, {numeric: true})).map(r => `<tr><td>${r.c.id}</td><td>${esc(r.c.check)}</td><td>${r.c.area}</td><td>${r.c.weight}</td><td>${esc(r.v.rating)}</td><td>${esc(r.v.evStatus)}</td><td>${r.c.nist}</td></tr>`).join('')}
   </tbody></table>`;
 }
@@ -754,11 +756,11 @@ function renderReport(pane, c) {
     </div>
     <details class="more"><summary>Quality check before sending (every item must be yes)</summary><ol>
       <li>Overall and area ratings match the Scorecard.</li><li>Top 3 are ranks 1 to 3, in that order.</li><li>Top 10 targets follow the 30/60/90 rule.</li>
-      <li>Every fix title matches the library word for word.</li><li>No check IDs or NIST codes outside the appendix.</li><li>Every Red area names its reason.</li>
-      <li>Every open check has evidence and its evidence status.</li><li>The couldn't-verify list matches the evidence status column.</li>
+      <li>Every fix title matches the library word for word.</li><li>No safeguard IDs or NIST codes outside the appendix.</li><li>Every Red area names its reason.</li>
+      <li>Every open safeguard has evidence and its evidence status.</li><li>The couldn't-verify list matches the evidence status column.</li>
       <li>Client name, dates and interviewees are correct on every page.</li><li>The limits section is present and unchanged.</li></ol></details>
   </div>
-  <div id="report">${c.overall.scored ? reportHTML(c) : '<p class="muted">Rate some checks to see the report.</p>'}</div>`;
+  <div id="report">${c.overall.scored ? reportHTML(c) : '<p class="muted">Rate some safeguards to see the report.</p>'}</div>`;
   $('#printBtn').onclick = () => { const t = document.title; document.title = `${A.client} Cyber Risk Checkup report ${today()}`; print(); document.title = t; };
   if ($('#freeze')) $('#freeze').onclick = () => { A.status = 'Final'; A.frozenAt = new Date().toISOString(); touch(); renderAssessment(); };
   if ($('#unfreeze')) $('#unfreeze').onclick = () => { if (confirm('Reopen this assessment for changes? Only do this if the report has not been sent.')) { A.status = 'In progress'; delete A.frozenAt; touch(); renderAssessment(); } };
@@ -771,7 +773,7 @@ async function downloadEvidence() {
   btn.disabled = true;
   try {
     if (!window.JSZip) await new Promise((ok, bad) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'; s.onload = ok; s.onerror = () => bad(new Error('Could not load the zip library. Check your internet connection.')); document.head.appendChild(s); });
-    const c = compute(A), zip = new JSZip(), lines = [['Check ID', 'Area', 'Check', 'Rating', 'Evidence status', 'File', 'Original name', 'Added']];
+    const c = compute(A), zip = new JSZip(), lines = [['Safeguard ID', 'Area', 'Safeguard', 'Rating', 'Evidence status', 'File', 'Original name', 'Added']];
     const all = c.rows.flatMap(r => (r.v.files || []).map(f => ({r, f})));
     let done = 0;
     for (const {r, f} of all) {
@@ -794,12 +796,12 @@ async function exportExcel() {
     const c = compute(A), X = window.XLSX, wb = X.utils.book_new();
     const add = (name, aoa, widths) => { const ws = X.utils.aoa_to_sheet(aoa); if (widths) ws['!cols'] = widths.map(w => ({wch: w})); X.utils.book_append_sheet(wb, ws, name); };
     add('Intake', [['Field', 'Answer'], ...RULES.intake.map(f => [f.label, A.intake[f.key] || '']), [], ['Document', 'Used for', 'Status'], ...RULES.documents.map(d => [d.doc, d.usedFor, A.docs[d.key] || ''])], [60, 50, 16]);
-    add('Checklist', [['ID', 'Area', 'Check', 'Session', 'In scope', 'Rating', 'Evidence status', 'Evidence', 'Client-specific detail', 'Assessor notes', 'Details', 'Screenshots', 'Weight', 'Method', 'Fix ID', 'Check score', 'Gap statement'],
+    add('Safeguards', [['ID', 'Area', 'Safeguard', 'Session', 'In scope', 'Rating', 'Evidence status', 'Evidence', 'Client-specific detail', 'Assessor notes', 'Details', 'Screenshots', 'Weight', 'Method', 'Fix ID', 'Gap score', 'Gap statement'],
       ...c.rows.map(r => [r.c.id, r.c.area, r.c.check, r.c.session, r.inScope == null ? '' : r.inScope ? 'Yes' : 'No', r.v.rating || '', r.v.evStatus || '', r.v.evidence || '', r.v.detail || '', r.v.notes || '', extraText(r.c, r.v).join('; '), (r.v.files || []).map(f => f.name).join(', '), r.c.weight, r.c.method, r.c.fixId, r.score, r.c.gap])], [7, 10, 40, 18, 8, 9, 13, 50, 30, 30, 40, 24, 9, 11, 6, 6, 50]);
     add('Scorecard', [['Client', A.client], ['Size tier', c.tier], ['Overall rating', c.overall.rating], ['Overall score', c.overall.score == null ? '' : Math.round(c.overall.score * 1000) / 10 + '%'], ['Critical items not met', c.overall.crit], [],
       ['Area', 'Rating', 'Score', 'Met', 'Partial', 'Not met', 'N/A', 'Not rated yet', 'Critical not met', 'Finding'], ...c.areas.map(a => [a.name, a.rating, a.score == null ? '' : Math.round(a.score * 1000) / 10 + '%', a.met, a.part, a.nm, a.na, a.unrated, a.crit, a.sentence]),
       [], ['Completeness check', 'Count'], ...c.comp], [28, 10, 8, 6, 8, 8, 6, 12, 14, 80]);
-    add('Ranked fixes', [['Rank', 'Fix ID', 'Fix', 'Checks it closes', 'Effort', 'Cost', 'Who', 'Target', 'Client-specific detail'], ...c.fixes.map(x => [x.rank, x.f.id, x.f.title, x.open.map(r => r.c.check).join('; '), x.effort, x.f.cost, x.f.who, x.target, x.detail])], [6, 6, 60, 60, 7, 9, 18, 14, 40]);
+    add('Ranked fixes', [['Rank', 'Fix ID', 'Fix', 'Safeguards it closes', 'Effort', 'Cost', 'Who', 'Target', 'Client-specific detail'], ...c.fixes.map(x => [x.rank, x.f.id, x.f.title, x.open.map(r => r.c.check).join('; '), x.effort, x.f.cost, x.f.who, x.target, x.detail])], [6, 6, 60, 60, 7, 9, 18, 14, 40]);
     X.writeFile(wb, `${A.client.replace(/[\\/:*?"<>|]+/g, '')} Checkup ${today()}.xlsx`);
   } catch (e) { alert(e.message); }
   btn.disabled = false; btn.textContent = 'Export to Excel';
