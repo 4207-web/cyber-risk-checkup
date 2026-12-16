@@ -371,7 +371,7 @@ const hasEvidence = r => !!String(r.v.evidence || '').trim() || extraText(r.c, r
 function renderAssessment() {
   const c = compute(A);
   const sess = s => { const rs = c.rows.filter(r => r.c.session === s && r.inScope !== false); return `${rs.filter(r => r.v.rating).length}/${rs.length}`; };
-  const tabs = [['intake', 'Intake'], ...SESSIONS.map((s, i) => ['s' + (i + 1), s.replace(/^\d /, (i + 1) + '. '), sess(s)]), ['all', 'All safeguards'], ['score', 'Scorecard'], ['report', 'Report']];
+  const tabs = [['intake', 'Intake'], ...SESSIONS.map((s, i) => ['s' + (i + 1), s.replace(/^\d /, (i + 1) + '. '), sess(s)]), ['all', 'All safeguards'], ['fixes', 'Fix library'], ['score', 'Scorecard'], ['report', 'Report']];
   const frozen = A.status === 'Final';
   $('#app').innerHTML = `
   <div class="ahead noprint">
@@ -397,10 +397,11 @@ function renderAssessment() {
   if (tab === 'intake') renderIntake(pane, c, frozen);
   else if (tab === 'score') renderScore(pane, c);
   else if (tab === 'all') renderAll(pane, c);
+  else if (tab === 'fixes') renderFixes(pane, c);
   else if (tab === 'report') renderReport(pane, c);
   else renderSession(pane, c, SESSIONS[+tab.slice(1) - 1], frozen);
   document.getElementById('app').firstElementChild && window.scrollTo({top: 0});
-  if (JUMP) { const id = JUMP; JUMP = null; setTimeout(() => { const el = document.getElementById('c-' + id); if (el) { el.scrollIntoView({block: 'center'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }, 80); }
+  if (JUMP) { const id = JUMP; JUMP = null; setTimeout(() => { const el = document.getElementById((/^F\d/.test(id) ? 'fix-' : 'c-') + id); if (el) { el.scrollIntoView({block: 'center'}); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } }, 80); }
 }
 // Links to a check (data-jump) open its session tab and scroll to it; area links scroll within the report.
 let JUMP = null;
@@ -408,7 +409,40 @@ document.addEventListener('click', e => {
   const ar = e.target.closest('[data-area]');
   if (ar) { e.preventDefault(); const el = document.getElementById(ar.getAttribute('href').slice(1)); if (el) el.scrollIntoView({block: 'start'}); return; }
   const j = e.target.closest('[data-jump]'); if (j) JUMP = j.dataset.jump;
+  const fj = e.target.closest('[data-fix]'); if (fj) JUMP = fj.dataset.fix;
 });
+const fixById = id => (RULES.fixes || []).find(f => f.id === id);
+const EFFORT_WORD = {S: 'Small', M: 'Medium', L: 'Large'};
+function fixLink(id, withTitle) {
+  const f = fixById(id); if (!id) return '';
+  return `<a href="#a/${A.id}/fixes" data-fix="${esc(id)}" title="${esc(f ? f.title : '')}">${esc(id)}</a>${withTitle && f ? ` <span class="muted">${esc(f.title)}</span>` : ''}`;
+}
+function renderFixes(pane, c) {
+  const byId = (x, y) => x.c.id.localeCompare(y.c.id, undefined, {numeric: true});
+  const ranked = Object.fromEntries(c.fixes.map(x => [x.f.id, x]));
+  const sess = r => SESSIONS.indexOf(r.c.session) + 1;
+  const f0 = renderFixes.f || (renderFixes.f = {show: 'All fixes'});
+  let list = RULES.fixes.slice();
+  if (f0.show === 'Needed for this client (by rank)') list = c.fixes.map(x => x.f);
+  pane.innerHTML = `<div class="card"><h2>Fix library</h2>
+  <p class="muted">The ${RULES.fixes.length} fixes every report draws from. Each safeguard points to one fix; a fix is needed when any of its safeguards is Partial or Not met, and needed fixes are ranked (<a href="how-scoring-works.html#fixes" target="_blank" rel="noopener">how ranking works</a>). Effort is shown for this client's size${c.tier === 'Larger' ? ' (one size bigger for Larger)' : ''}.</p>
+  <div class="row"><label style="display:inline-grid">Show<select id="fixShow">${['All fixes', 'Needed for this client (by rank)'].map(o => `<option ${f0.show === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
+  <span class="muted">${c.fixes.length} of ${RULES.fixes.length} needed for ${esc(A.client)}</span></div></div>
+  ${list.map(f => {
+    const x = ranked[f.id];
+    const rows = c.rows.filter(r => r.c.fixId === f.id).sort(byId);
+    const eff = x ? x.effort : f.effort;
+    return `<article class="card fixcard ${x ? 'needed' : ''}" id="fix-${f.id}">
+    <header class="row" style="margin:0 0 6px;justify-content:space-between"><h3 style="margin:0">${f.id} · ${esc(f.title)}</h3>
+    ${x ? `<span class="pill ${x.rank <= 3 ? 'Red' : x.rank <= 10 ? 'Yellow' : ''}">Rank ${x.rank} · ${x.target}</span>` : '<span class="pill Green">Not needed</span>'}</header>
+    <p class="muted" style="margin:0 0 8px">Effort: ${EFFORT_WORD[eff] || esc(eff)} · Cost: ${esc(f.cost)} · Who: ${esc(f.who)} · Prevents: ${esc(f.lossType)}${f.dependsOn ? ` · Comes after ${fixLink(f.dependsOn)}` : ''}</p>
+    <details class="more"><summary>Steps</summary><ol>${(f.steps || []).map(s => `<li>${esc(s)}</li>`).join('')}</ol></details>
+    <table class="mini"><thead><tr><th>Safeguard it closes</th><th>Weight</th><th>Rating</th><th>Gap score</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td><a href="#a/${A.id}/s${sess(r)}" data-jump="${r.c.id}">${r.c.id}</a> ${esc(r.c.check)}</td><td><span class="pill ${r.c.weight}">${r.c.weight}</span></td><td>${r.inScope === false ? '<span class="muted">Not in scope</span>' : r.v.rating ? `<span class="pill r-${r.v.rating.replace(/\W/g, '')}">${esc(r.v.rating)}</span>` : '<span class="muted">Not rated</span>'}</td><td>${r.score || ''}</td></tr>`).join('')}
+    </tbody></table>${x && x.detail ? `<p><b>Client-specific detail:</b> ${esc(x.detail)}</p>` : ''}</article>`;
+  }).join('')}`;
+  $('#fixShow').onchange = e => { f0.show = e.target.value; renderFixes(pane, c); };
+}
 function renderAll(pane, c) {
   const byId = (x, y) => x.c.id.localeCompare(y.c.id, undefined, {numeric: true});
   const f = renderAll.f || (renderAll.f = {area: '', rating: '', q: '', sort: 'ID'});
@@ -421,10 +455,10 @@ function renderAll(pane, c) {
   pane.innerHTML = `<div class="card"><h2>All safeguards</h2><p class="muted">Every safeguard in one list. Sort by weight to see which rank highest; gap score = weight × gap (Critical 5, High 3, Normal 1; Not met ×2, Partial ×1) and drives the fix ranking. Read-only: click an ID to open the safeguard on its session tab and edit it there.</p>
   <div class="row" style="align-items:end">${sel('area', AREAS, 'Area')}${sel('rating', ['Met', 'Partial', 'Not met', 'N/A', 'Not rated', 'Not in scope'], 'Rating')}<label style="display:inline-grid;margin-right:10px">Sort by<select data-allf="sort">${['ID', 'Weight (Critical first)', 'Gap score (biggest first)'].map(o => `<option ${f.sort === o ? 'selected' : ''}>${o}</option>`).join('')}</select></label>
   <label style="display:inline-grid;min-width:220px">Search<input data-allf="q" value="${esc(f.q)}" placeholder="ID or words"></label><span class="muted">${shown.length} of ${c.rows.length} shown</span></div>
-  <div class="scroll"><table class="all"><thead><tr><th>ID</th><th>Safeguard</th><th>Area</th><th>Session</th><th>Weight</th><th>Rating</th><th>Gap score</th><th>Evidence status</th><th>Evidence</th><th>Client-specific detail</th><th>Assessor notes</th><th>Files</th></tr></thead><tbody>
+  <div class="scroll"><table class="all"><thead><tr><th>ID</th><th>Safeguard</th><th>Area</th><th>Session</th><th>Weight</th><th>Rating</th><th>Gap score</th><th>Evidence status</th><th>Evidence</th><th>Fix</th><th>Client-specific detail</th><th>Assessor notes</th><th>Files</th></tr></thead><tbody>
   ${shown.map(r => `<tr class="${r.inScope === false ? 'oos' : ''}"><td><a href="#a/${A.id}/s${sess(r)}" data-jump="${r.c.id}">${r.c.id}</a></td><td>${esc(r.c.check)}</td><td>${esc(r.c.area)}</td><td>${sess(r)}</td><td><span class="pill ${r.c.weight}">${r.c.weight}</span></td>
     <td>${r.inScope === false ? '<span class="muted">Not in scope</span>' : r.v.rating ? `<span class="pill r-${r.v.rating.replace(/\W/g, '')}">${esc(r.v.rating)}</span>` : '<span class="muted">Not rated</span>'}</td>
-    <td>${r.score || ''}</td><td>${esc(r.v.evStatus || '')}</td><td>${esc(extraText(r.c, r.v).concat(r.v.evidence ? [r.v.evidence] : []).join('. '))}</td><td>${esc(r.v.detail || '')}</td><td>${esc(r.v.notes || '')}</td><td>${(r.v.files || []).length || ''}</td></tr>`).join('')}
+    <td>${r.score || ''}</td><td>${esc(r.v.evStatus || '')}</td><td>${esc(extraText(r.c, r.v).concat(r.v.evidence ? [r.v.evidence] : []).join('. '))}</td><td>${fixLink(r.c.fixId)}</td><td>${esc(r.v.detail || '')}</td><td>${esc(r.v.notes || '')}</td><td>${(r.v.files || []).length || ''}</td></tr>`).join('')}
   </tbody></table></div></div>`;
   pane.querySelectorAll('[data-allf]').forEach(el => {
     const go = () => { f[el.dataset.allf] = el.value; renderAll(pane, c); const n = pane.querySelector(`[data-allf="${el.dataset.allf}"]`); if (el.tagName === 'INPUT' && n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } };
@@ -469,7 +503,7 @@ function checkCard(r, tier, frozen) {
   const open = !v.rating;
   return `<article class="chk ${cls}" id="c-${c.id}">
   <header><b>${c.id}</b><span class="t">${esc(c.check)}</span>
-    <span class="pill ${c.weight}">${c.weight}</span><span class="pill">${esc(c.method)}</span>${r.score ? `<span class="pill">Gap score ${r.score}</span>` : ''}</header>
+    <span class="pill ${c.weight}">${c.weight}</span><span class="pill">${esc(c.method)}</span>${r.score ? `<span class="pill">Gap score ${r.score}</span>` : ''}${c.fixId ? `<span class="pill fixpill">Fix ${fixLink(c.fixId)}</span>` : ''}</header>
   ${r.inScope === false ? `<p class="muted">Not assessed for ${tier} businesses.</p>` : ''}
   ${r.inScope === null ? '<p class="note">Enter the staff count on Intake to confirm this safeguard is in scope.</p>' : ''}
   <details class="more" ${open && r.inScope !== false ? 'open' : ''}><summary>Steps and rating rules</summary>
@@ -634,7 +668,7 @@ function whyCard(c) {
     .sort((x, y) => (y.crit - x.crit) || (WPTS[y.r.c.weight] * y.gain - WPTS[x.r.c.weight] * x.gain) || x.r.c.id.localeCompare(y.r.c.id)).slice(0, 8);
   return `<div class="card why"><h2>Why this rating</h2><p class="noprint"><a class="b ghost small" href="how-scoring-works.html" target="_blank" rel="noopener">How scoring works (assessor guide)</a></p><ul>${lines.join('')}</ul>
   ${movers.length ? `<h3>Safeguards with the most effect</h3><div class="scroll"><table><thead><tr><th>Safeguard</th><th>Area</th><th>Weight</th><th>Now</th><th>If Met</th><th>Fix</th></tr></thead><tbody>
-  ${movers.map(({r, gain, crit}) => `<tr${crit ? ' class="critrow"' : ''}><td><a href="#a/${A.id}/s${sess(r)}" data-jump="${r.c.id}">${r.c.id}</a> ${esc(r.c.check)}</td><td>${esc(r.c.area)}</td><td><span class="pill ${r.c.weight}">${r.c.weight}</span></td><td>${r.v.rating}</td><td>+${(gain*100/possible).toFixed(1)}%${crit ? ' and lifts the forced Red' : ''}</td><td>${esc(r.c.fixId || '')}</td></tr>`).join('')}
+  ${movers.map(({r, gain, crit}) => `<tr${crit ? ' class="critrow"' : ''}><td><a href="#a/${A.id}/s${sess(r)}" data-jump="${r.c.id}">${r.c.id}</a> ${esc(r.c.check)}</td><td>${esc(r.c.area)}</td><td><span class="pill ${r.c.weight}">${r.c.weight}</span></td><td>${r.v.rating}</td><td>+${(gain*100/possible).toFixed(1)}%${crit ? ' and lifts the forced Red' : ''}</td><td>${fixLink(r.c.fixId, true)}</td></tr>`).join('')}
   </tbody></table></div><p class="muted">Critical Not met items first, then by weight. Click a safeguard to jump to it.</p>` : ''}</div>`;
 }
 function renderScore(pane, c) {
@@ -691,7 +725,7 @@ function reportHTML(c) {
     <p><span class="lbl">What we saw:</span> ${esc(extraText(r.c, r.v).concat(r.v.evidence ? [r.v.evidence] : []).join('. '))} <span class="muted">(${esc(r.v.evStatus)})</span></p>
     <p><span class="lbl">Why it matters:</span> ${esc(r.c.scenario)}</p>
     <p><span class="lbl">Rating:</span> ${esc(r.v.rating)}, because: ${esc(ruleText(r))}</p>
-    ${r.score ? `<p><span class="lbl">Fixed by:</span> ${esc(fixTitle(r.c.fixId))}</p>` : ''}
+    ${r.score ? `<p><span class="lbl">Fixed by:</span> <span class="noprint idlink">${fixLink(r.c.fixId)}</span> ${esc(fixTitle(r.c.fixId))}</p>` : ''}
     ${r.score && String(r.v.detail || '').trim() ? `<p><span class="lbl">For ${client}:</span> ${esc(r.v.detail)}</p>` : ''}</div>`;
   const ext = RULES.externalView.map(id => c.rows.find(r => r.c.id === id)).filter(r => r && r.inScope && r.v.rating);
   return `
@@ -708,7 +742,7 @@ function reportHTML(c) {
   <h2 class="pb">Top-10 fix list</h2>
   <table><thead><tr><th>#</th><th>Fix</th><th>Closes</th><th>Effort</th><th>Cost</th><th>Who</th><th>Target</th></tr></thead><tbody>
   ${top10.map(x => `<tr><td>${x.rank}</td><td>${esc(x.f.title)}</td><td>${esc(x.open.map(r => r.c.check).join(', '))}</td><td>${effortWord(x.effort)}</td><td>${esc(x.f.cost)}</td><td>${esc(x.f.who)}</td><td>${x.target}</td></tr>`).join('')}</tbody></table>
-  ${top10.map(x => `<div class="finding"><h3>${x.rank}. ${esc(x.f.title)}</h3><ol class="steps-list">${x.f.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>${x.detail ? `<p><span class="lbl">For ${client}:</span> ${esc(x.detail)}</p>` : ''}${x.rank <= 3 ? `<p><span class="lbl">Why it matters:</span> ${esc(x.open.map(r => r.c.scenario).join(' '))}</p>` : ''}</div>`).join('')}
+  ${top10.map(x => `<div class="finding"><h3>${x.rank}. <span class="noprint idlink">${fixLink(x.f.id)}</span> ${esc(x.f.title)}</h3><ol class="steps-list">${x.f.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>${x.detail ? `<p><span class="lbl">For ${client}:</span> ${esc(x.detail)}</p>` : ''}${x.rank <= 3 ? `<p><span class="lbl">Why it matters:</span> ${esc(x.open.map(r => r.c.scenario).join(' '))}</p>` : ''}</div>`).join('')}
 
   <h2 class="pb">Posture report</h2>
   <h3>1. About this assessment</h3>

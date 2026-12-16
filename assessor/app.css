@@ -115,3 +115,6 @@ table.all tr.oos td{color:var(--soft);background:#f6f9fa}
 .chk.flash{outline:3px solid var(--hot);outline-offset:3px;transition:outline .3s}
 @media print{.area-block{border-top:1.5px solid #999;margin-top:18px;break-inside:auto}}
 table.all td:first-child{white-space:nowrap}
+.fixcard.needed{border-left:4px solid var(--hot)}
+.fixcard h3{font-size:16px}
+.pill.fixpill a{text-decoration:none}

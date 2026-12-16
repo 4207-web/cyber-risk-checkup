@@ -7,7 +7,7 @@
 <title>How scoring works – Assessor portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=2026-12-16h">
+<link rel="stylesheet" href="app.css?v=2026-12-16i">
 <style>
 main{max-width:900px}
 .say{background:#eaf6f0;border-left:4px solid var(--g);border-radius:8px;padding:10px 14px;margin:10px 0}
@@ -129,11 +129,11 @@ code{background:#eef3f5;padding:1px 5px;border-radius:4px}
 </section>
 
 <section class="card" id="fixes"><h2>10. Fix ranking</h2>
-<p>Each safeguard points to one fix in the fix library (F01 to F31). Several safeguards can share a fix. A fix is in the list if any of its safeguards is open. Fixes are ranked by, in order:</p>
+<p>Each safeguard points to one fix in the fix library (F01 to F31). Every fix, its steps and the safeguards it closes are on the portal's <b>Fix library</b> tab; anywhere a fix number appears, click it to go there. Several safeguards can share a fix. A fix is in the list if any of its safeguards is open. Fixes are ranked by, in order:</p>
 <ol>
 <li><b>Highest gap score</b> among its open safeguards (the worst gap it closes).</li>
 <li><b>Total gap score</b> of all its open safeguards (how much it closes overall).</li>
-<li><b>Effort:</b> smaller first (S, then M, then L).</li>
+<li><b>Effort:</b> smaller first (Small, then Medium, then Large).</li>
 <li><b>Type of loss</b> it prevents, in this order: money loss, account takeover, ransomware or outage, data exposure, detection and response, governance.</li>
 <li>Fix number, lowest first (only to break an exact tie).</li>
 </ol>
