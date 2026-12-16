@@ -576,19 +576,50 @@ function sessionHint(s) {
 }
 
 /* ---------- Scorecard ---------- */
+// Plain-words reason for a rating, used for the overall rating and for each area.
+function ratingReason(x) {
+  if (x.score == null) return 'Nothing rated yet.';
+  const critRows = x.rows.filter(r => r.v.rating === 'Not met' && r.c.weight === 'Critical');
+  if (critRows.length) return `Red because ${critRows.length === 1 ? 'a Critical check is' : critRows.length + ' Critical checks are'} Not met (${critRows.map(r => r.c.id).join(', ')}). Any Critical Not met makes it Red, whatever the score${x.score < .5 ? ` (the score, ${pct1(x.score)}, is also under 50%)` : ''}.`;
+  if (x.score < .5) return `Red because the score is ${pct1(x.score)}, under 50%.`;
+  if (x.score < .8) return `Yellow because the score is ${pct1(x.score)}, at least 50% but under 80%.`;
+  return `Green: ${pct1(x.score)} with no Critical check Not met.`;
+}
+function whyCard(c) {
+  const o = c.overall; if (o.score == null) return '';
+  const rows = c.areas.flatMap(a => a.rows);
+  const crit = rows.filter(r => r.v.rating === 'Not met' && r.c.weight === 'Critical');
+  const earned = 2*o.met + o.part, possible = 2*o.scored;
+  const band = o.score < .5 ? 'Red' : o.score < .8 ? 'Yellow' : 'Green';
+  const need = t => Math.max(0, Math.ceil(t*possible - earned - 1e-9));
+  const nextT = o.score < .5 ? .5 : o.score < .8 ? .8 : null;
+  const lines = [];
+  lines.push(`<li><b>Why:</b> ${esc(ratingReason({score: o.score, rows}))}</li>`);
+  if (crit.length) lines.push(`<li><b>Score alone:</b> ${pct1(o.score)} would be <span class="pill ${band}">${band}</span>. Moving each Critical item above to Partial or Met removes the forced Red.</li>`);
+  if (nextT) { const n = need(nextT); lines.push(`<li><b>Next color by score:</b> ${Math.round(nextT*100)}% needs ${n} more point${n === 1 ? '' : 's'} (now ${earned} of ${possible}). Partial to Met = +1, Not met to Partial = +1, Not met to Met = +2. One point is about ${(100/possible).toFixed(1)}%.</li>`); }
+  const sess = r => SESSIONS.indexOf(r.c.session) + 1;
+  const movers = rows.filter(r => r.v.rating === 'Partial' || r.v.rating === 'Not met')
+    .map(r => ({r, gain: r.v.rating === 'Not met' ? 2 : 1, crit: r.v.rating === 'Not met' && r.c.weight === 'Critical'}))
+    .sort((x, y) => (y.crit - x.crit) || (WPTS[y.r.c.weight] * y.gain - WPTS[x.r.c.weight] * x.gain) || x.r.c.id.localeCompare(y.r.c.id)).slice(0, 8);
+  return `<div class="card why"><h2>Why this rating</h2><ul>${lines.join('')}</ul>
+  ${movers.length ? `<h3>Checks with the most effect</h3><div class="scroll"><table><thead><tr><th>Check</th><th>Area</th><th>Weight</th><th>Now</th><th>If Met</th><th>Fix</th></tr></thead><tbody>
+  ${movers.map(({r, gain, crit}) => `<tr${crit ? ' class="critrow"' : ''}><td><a href="#a/${A.id}/s${sess(r)}" data-jump="${r.c.id}">${r.c.id}</a> ${esc(r.c.check)}</td><td>${esc(r.c.area)}</td><td><span class="pill ${r.c.weight}">${r.c.weight}</span></td><td>${r.v.rating}</td><td>+${(gain*100/possible).toFixed(1)}%${crit ? ' and lifts the forced Red' : ''}</td><td>${esc(r.c.fixId || '')}</td></tr>`).join('')}
+  </tbody></table></div><p class="muted">Critical Not met items first, then by weight. Click a check to jump to it.</p>` : ''}</div>`;
+}
 function renderScore(pane, c) {
   pane.innerHTML = `
   <div class="kpis"><div><small>Overall rating</small><b>${c.overall.rating ? `<span class="pill ${c.overall.rating}" style="font-size:18px">${c.overall.rating}</span>` : '–'}</b></div>
   <div><small>Overall score</small><b>${pct1(c.overall.score) || '–'}</b></div><div><small>Size tier</small><b>${c.tier || '–'}</b></div>
   <div><small>Critical items not met</small><b>${c.overall.crit}</b></div><div><small>Rated</small><b>${c.rated}/${c.inScopeCount || '–'}</b></div></div>
   <p class="muted noprint">The score and rating come from the ratings only (Met, Partial, Not met). Filling in evidence or intake clears the completeness lines below but does not move the percentage. Change a rating and the score changes. One rating moves the overall score by about 1%, so the scorecard shows one decimal; the report rounds to whole numbers.</p>
+  ${whyCard(c)}
   <div class="card"><h2>Completeness check (all must be 0 before you leave)</h2>
   <div class="row noprint"><span class="muted">Calculated ${new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'})} from your latest entries.</span><button class="b ghost small" id="recalc">Recalculate</button></div>
   ${!c.tier ? '<p class="warn">Enter the staff count on Intake first. Until then no check is in scope.</p>' : ''}
   <table>${c.comp.map(([l, n], i) => { const items = compItems(c, i); return `<tr><td>${items.length ? `<details class="more"><summary>${esc(l)}</summary><ul>${items.join('')}</ul></details>` : esc(l)}</td><td class="${n ? 'nz' : 'zero'}">${n}</td></tr>`; }).join('')}</table>
   </div>
-  <div class="card"><h2>Score by area</h2><div class="scroll"><table><thead><tr><th>Area</th><th>Rating</th><th>Score</th><th>Met</th><th>Partial</th><th>Not met</th><th>N/A</th><th>Not rated yet</th><th>Critical not met</th></tr></thead><tbody>
-  ${c.areas.map(x => `<tr><td>${x.name}</td><td>${x.rating ? `<span class="pill ${x.rating}">${x.rating}</span>` : ''}</td><td>${pct1(x.score)}</td><td>${x.met}</td><td>${x.part}</td><td>${x.nm}</td><td>${x.na}</td><td>${x.unrated}</td><td>${x.crit}</td></tr>`).join('')}
+  <div class="card"><h2>Score by area</h2><div class="scroll"><table><thead><tr><th>Area</th><th>Rating</th><th>Score</th><th>Met</th><th>Partial</th><th>Not met</th><th>N/A</th><th>Not rated yet</th><th>Critical not met</th><th>Why</th></tr></thead><tbody>
+  ${c.areas.map(x => `<tr><td>${x.name}</td><td>${x.rating ? `<span class="pill ${x.rating}">${x.rating}</span>` : ''}</td><td>${pct1(x.score)}</td><td>${x.met}</td><td>${x.part}</td><td>${x.nm}</td><td>${x.na}</td><td>${x.unrated}</td><td>${x.crit}</td><td class="small">${esc(ratingReason(x))}</td></tr>`).join('')}
   </tbody></table></div>
   <p class="muted">Met = 2 points, Partial = 1, Not met = 0. N/A and unrated items don't count. Green: 80%+ and no Critical Not met. Yellow: 50 to 79% and no Critical Not met. Red: under 50% or any Critical Not met.</p></div>
   <div class="card"><h2>Before you leave</h2><ol>
