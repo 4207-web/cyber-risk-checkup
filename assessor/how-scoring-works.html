@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>How scoring works – Assessor portal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css?v=2026-12-16d">
+<style>
+main{max-width:900px}
+.say{background:#eaf6f0;border-left:4px solid var(--g);border-radius:8px;padding:10px 14px;margin:10px 0}
+.say b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--g);margin-bottom:2px}
+.toc a{display:inline-block;margin:2px 10px 2px 0}
+td,th{font-size:14px}
+code{background:#eef3f5;padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<header class="top noprint">
+  <a class="brand" href="./">Cyber Risk Checkup <span>Assessor portal</span></a>
+  <div class="tb"><a class="b ghost" href="./" onclick="if(history.length>1&&document.referrer.includes('/assessor/')){history.back();return false;}">Back to the portal</a></div>
+</header>
+<main>
+<h1>How scoring works</h1>
+<p class="muted">For the assessor only. This page is not linked from the public site and is hidden from search engines. It explains every number on the Scorecard and in the Report, with plain wording you can use with a client. Green boxes are suggested words for the client.</p>
+<p class="toc card"><a href="#flow">The big picture</a><a href="#scope">Size and scope</a><a href="#points">Points and %</a><a href="#colors">Colors</a><a href="#critical">Critical override</a><a href="#areas">Areas</a><a href="#why">Why this rating box</a><a href="#complete">Completeness check</a><a href="#weights">Weights and check score</a><a href="#fixes">Fix ranking</a><a href="#top">Top 3, Top 10, targets</a><a href="#faq">Client questions</a></p>
+
+<section class="card" id="flow"><h2>1. The big picture</h2>
+<ol>
+<li><b>Staff count</b> (Intake) sets the size tier, which decides which checks are in scope.</li>
+<li>You give each in-scope check a <b>rating</b>: Met, Partial, Not met, or N/A where allowed.</li>
+<li>Ratings become <b>points</b>, and points become a <b>% score</b> for each area and overall.</li>
+<li>The % and any <b>Critical Not met</b> decide the <b>color</b> (Green, Yellow, Red).</li>
+<li>Separately, every Partial or Not met gets a <b>check score</b> from its weight. Those scores rank the <b>fixes</b>, and the ranking gives the Top 3, Top 10 and target dates.</li>
+</ol>
+<p>Evidence, evidence status, notes and intake answers <b>never change the % or the color</b>. They feed the Completeness check, which tells you whether you're done, and the report wording.</p>
+<div class="say"><b>Say it this way</b>We checked 69 common protections against what we saw in your business. Each one is met, partly met or not met. The color comes from how many you meet, with one exception: a few protections are so important that missing one makes the result Red on its own.</div>
+</section>
+
+<section class="card" id="scope"><h2>2. Size tier and scope</h2>
+<table><tr><th>Staff</th><th>Tier</th><th>Checks in scope</th></tr>
+<tr><td>1 to 10</td><td>Small</td><td>All except GV-05, GV-06, PR-15, RS-05, RC-05</td></tr>
+<tr><td>11 to 50</td><td>Medium</td><td>All 69</td></tr>
+<tr><td>51 and up</td><td>Larger</td><td>All 69. Fix effort is one size bigger (S becomes M, M becomes L).</td></tr></table>
+<p>Until a staff count is entered, nothing is in scope and there is no score. Out-of-scope checks are left blank and don't count.</p>
+<div class="say"><b>Say it this way</b>Some checks only make sense for bigger teams, so for a business your size we left those out. You aren't marked down for them.</div>
+</section>
+
+<section class="card" id="points"><h2>3. Points and the % score</h2>
+<table><tr><th>Rating</th><th>Points</th></tr><tr><td>Met</td><td>2</td></tr><tr><td>Partial</td><td>1</td></tr><tr><td>Not met</td><td>0</td></tr><tr><td>N/A or not rated</td><td>Not counted at all</td></tr></table>
+<p><b>Score = points earned ÷ (2 × number of checks rated Met, Partial or Not met).</b></p>
+<p>Example: 46 Met, 11 Partial, 12 Not met. Points earned = 46×2 + 11 = 103. Points possible = 69×2 = 138. Score = 103 ÷ 138 = <b>74.6%</b>.</p>
+<p>One point is worth about 0.7% when all 69 are rated. Partial to Met is +1 point, Not met to Partial +1, Not met to Met +2. Weight (Critical, High, Normal) does <b>not</b> change the %: every check counts the same toward the score. Weight matters for the color (Critical override) and for ranking fixes.</p>
+<p>The Scorecard shows one decimal so you can see a single change. The client report rounds to whole numbers.</p>
+<div class="say"><b>Say it this way</b>Each protection is worth two points: two if it's fully in place, one if it's partly there, none if it's missing. Your score is the share of possible points you earned.</div>
+</section>
+
+<section class="card" id="colors"><h2>4. Colors</h2>
+<table><tr><th>Color</th><th>Rule</th></tr>
+<tr><td><span class="pill Green">Green</span></td><td>80% or higher <b>and</b> no Critical check Not met</td></tr>
+<tr><td><span class="pill Yellow">Yellow</span></td><td>50% up to just under 80%, and no Critical check Not met</td></tr>
+<tr><td><span class="pill Red">Red</span></td><td>Under 50%, <b>or</b> any Critical check Not met</td></tr></table>
+<p>A Critical check rated <b>Partial</b> does not force Red or cap the color. Only Not met does.</p>
+<div class="say"><b>Say it this way</b>Green means the basics are in good shape. Yellow means a solid start with real gaps to close. Red means there's a gap serious enough that it should be fixed soon.</div>
+</section>
+
+<section class="card" id="critical"><h2>5. The Critical override</h2>
+<p><span id="critN">16</span> checks are Critical: <span id="critList">AI-01, AI-05, DE-01, GV-01, GV-08, PR-01, PR-02, PR-04, PR-05, PR-16, PR-18, PR-23, RC-01, RC-02, RC-03, RS-01</span>. These are the ones that lead straight to money loss, account takeover or a business stopping. If any of them is Not met, the overall rating <b>and</b> that check's area are Red, whatever the %.</p>
+<p>That's why a business can score 75% and still be Red. The Scorecard's "Why this rating" box shows the color the score alone would give.</p>
+<div class="say"><b>Say it this way</b>Most of your protections are in place, and your score alone would be Yellow. But one gap, [name the check in plain words], is serious enough that we rate the whole result Red until it's closed. Fixing that one item moves you to Yellow.</div>
+</section>
+
+<section class="card" id="areas"><h2>6. Area ratings</h2>
+<p>The 69 checks fall into 7 areas: Govern, Identify, Protect, Detect, Respond, Recover and AI risks. Each area uses the same points, % and color rules, but only with its own checks. A Critical Not met makes only its own area Red (and the overall).</p>
+<p>The overall % is <b>not</b> an average of the area percentages. It's all the points added together, so bigger areas like Protect (27 checks) count more than small ones.</p>
+<p>Each area's one-line finding in the report: Green lists anything still open; Yellow names the two biggest gaps; Red names the Critical gap, or the two biggest gaps if it's Red on score.</p>
+<div class="say"><b>Say it this way</b>We grouped the checks into seven areas so you can see where you're strong and where you're exposed. Your overall result counts every check, so it isn't just the average of the seven colors.</div>
+</section>
+
+<section class="card" id="why"><h2>7. The "Why this rating" box</h2>
+<ul>
+<li><b>Why:</b> the rule that set the color.</li>
+<li><b>Score alone:</b> shown only when a Critical Not met forces Red. It's the color the % would give without the override.</li>
+<li><b>Next color by score:</b> the points needed to reach 50% or 80%.</li>
+<li><b>Checks with the most effect:</b> Critical Not met first, then by weight × gap. "If Met" is how much the % would rise. Click to jump to the check.</li>
+</ul>
+</section>
+
+<section class="card" id="complete"><h2>8. Completeness check</h2>
+<p>These lines don't affect the score. They tell you whether the assessment is finished. All must be 0 before you leave the client.</p>
+<table><tr><th>Line</th><th>What it counts</th></tr>
+<tr><td>Rows without a rating</td><td>In-scope checks with no rating</td></tr>
+<tr><td>Rows without evidence status</td><td>In-scope checks with no Evidence status</td></tr>
+<tr><td>Rows without evidence</td><td>In-scope checks with no evidence text, no extra fields filled in and no screenshot</td></tr>
+<tr><td>Open checks without a Fix ID</td><td>Partial or Not met checks that don't map to a fix (should always be 0)</td></tr>
+<tr><td>Met without required verification</td><td>Tech-check or Document checks rated Met without Evidence status = Verified. Rule: a gap in evidence is never Met.</td></tr>
+<tr><td>N/A used where not allowed</td><td>N/A on anything other than GV-08, PR-05, PR-12, PR-22, PR-27</td></tr>
+<tr><td>Out-of-scope rows that were rated</td><td>Ratings on checks the size tier leaves out</td></tr>
+<tr><td>Intake answers or document statuses missing</td><td>Required intake answers and document statuses left blank (optional fields don't count)</td></tr></table>
+<p>Click a line with a number to see which items it means.</p>
+</section>
+
+<section class="card" id="weights"><h2>9. Weights and the check score</h2>
+<p>Each open check (Partial or Not met) gets a <b>check score = weight × gap</b>.</p>
+<table><tr><th>Weight</th><th>Value</th><th></th><th>Gap</th><th>Value</th></tr>
+<tr><td>Critical</td><td>5</td><td></td><td>Not met</td><td>2</td></tr>
+<tr><td>High</td><td>3</td><td></td><td>Partial</td><td>1</td></tr>
+<tr><td>Normal</td><td>1</td><td></td><td>Met / N/A</td><td>0</td></tr></table>
+<p>So a Critical Not met scores 10, a High Not met 6, a Critical Partial 5, a High Partial 3, a Normal Not met 2, a Normal Partial 1. The check score is used only to rank fixes. It does not change the %.</p>
+</section>
+
+<section class="card" id="fixes"><h2>10. Fix ranking</h2>
+<p>Each check points to one fix in the fix library (F01 to F31). Several checks can share a fix. A fix is in the list if any of its checks is open. Fixes are ranked by, in order:</p>
+<ol>
+<li><b>Highest check score</b> among its open checks (the worst gap it closes).</li>
+<li><b>Total check score</b> of all its open checks (how much it closes overall).</li>
+<li><b>Effort:</b> smaller first (S, then M, then L).</li>
+<li><b>Type of loss</b> it prevents, in this order: money loss, account takeover, ransomware or outage, data exposure, detection and response, governance.</li>
+<li>Fix number, lowest first (only to break an exact tie).</li>
+</ol>
+<p><b>Dependencies:</b> F07 always comes after F06, and F12 after F11, because the first one has to be done before the second can work.</p>
+<div class="say"><b>Say it this way</b>We put the fixes in order by how serious the gap is, then by how many gaps each fix closes, then by how quick it is. Where two fixes are tied, we put the one that protects your money first.</div>
+</section>
+
+<section class="card" id="top"><h2>11. Top 3, Top 10 and target dates</h2>
+<table><tr><th>Rank</th><th>Target</th><th>Where it shows</th></tr>
+<tr><td>1 to 3</td><td>30 days</td><td>Top 3 ("Do these first") and Top 10</td></tr>
+<tr><td>4 to 7</td><td>60 days</td><td>Top 10</td></tr>
+<tr><td>8 to 10</td><td>90 days</td><td>Top 10</td></tr>
+<tr><td>11 and up</td><td>Next 6 months</td><td>Full report only</td></tr></table>
+<p>The report summary says how many open gaps the Top 3 close, and how many of those are Critical. Effort shown is the fix library's effort, one size bigger for the Larger tier.</p>
+<div class="say"><b>Say it this way</b>You don't need to do everything at once. These three come first because they close your most serious gaps. Do them in the next 30 days, and the rest follow over the next few months.</div>
+</section>
+
+<section class="card" id="faq"><h2>12. Questions clients ask</h2>
+<p><b>"We meet most of the checks. Why are we Red?"</b><br>One of the gaps is on our short list of Critical items, where one miss can cost real money or stop the business. Any of those missing makes the result Red. Close it and you move to the color your score earns.</p>
+<p><b>"How do we get to Green?"</b><br>Close every Critical gap, and reach 80% of the possible points. The Top 3 and Top 10 are the fastest way there. The Scorecard tells you how many points you're short.</p>
+<p><b>"Why didn't our score move when we sent you the document?"</b><br>The score counts only the ratings. A document helps only if it changes a rating, for example from Partial to Met.</p>
+<p><b>"Why is something marked Not met when we said we do it?"</b><br>For technical items and documents we have to see it to mark it Met. If we couldn't verify it on the day, it stays Partial or Not met. That keeps every result consistent.</p>
+<p><b>"Is this a pass/fail audit?"</b><br>No. It's a snapshot of how well protected you are against the most common attacks on small businesses, with a ranked list of what to fix first.</p>
+</section>
+</main>
+<script>
+// Keep the Critical list in step with the rules file the portal has loaded.
+try { const r = JSON.parse(localStorage.getItem('crc.rules') || 'null');
+  if (r && r.checklist) { const c = r.checklist.filter(x => x.weight === 'Critical').map(x => x.id).sort();
+    document.getElementById('critN').textContent = c.length; document.getElementById('critList').textContent = c.join(', '); } } catch (e) {}
+</script>
+</body>
+</html>

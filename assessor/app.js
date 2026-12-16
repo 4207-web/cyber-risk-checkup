@@ -601,7 +601,7 @@ function whyCard(c) {
   const movers = rows.filter(r => r.v.rating === 'Partial' || r.v.rating === 'Not met')
     .map(r => ({r, gain: r.v.rating === 'Not met' ? 2 : 1, crit: r.v.rating === 'Not met' && r.c.weight === 'Critical'}))
     .sort((x, y) => (y.crit - x.crit) || (WPTS[y.r.c.weight] * y.gain - WPTS[x.r.c.weight] * x.gain) || x.r.c.id.localeCompare(y.r.c.id)).slice(0, 8);
-  return `<div class="card why"><h2>Why this rating</h2><ul>${lines.join('')}</ul>
+  return `<div class="card why"><h2>Why this rating</h2><p class="noprint"><a class="b ghost small" href="how-scoring-works.html" target="_blank" rel="noopener">How scoring works (assessor guide)</a></p><ul>${lines.join('')}</ul>
   ${movers.length ? `<h3>Checks with the most effect</h3><div class="scroll"><table><thead><tr><th>Check</th><th>Area</th><th>Weight</th><th>Now</th><th>If Met</th><th>Fix</th></tr></thead><tbody>
   ${movers.map(({r, gain, crit}) => `<tr${crit ? ' class="critrow"' : ''}><td><a href="#a/${A.id}/s${sess(r)}" data-jump="${r.c.id}">${r.c.id}</a> ${esc(r.c.check)}</td><td>${esc(r.c.area)}</td><td><span class="pill ${r.c.weight}">${r.c.weight}</span></td><td>${r.v.rating}</td><td>+${(gain*100/possible).toFixed(1)}%${crit ? ' and lifts the forced Red' : ''}</td><td>${esc(r.c.fixId || '')}</td></tr>`).join('')}
   </tbody></table></div><p class="muted">Critical Not met items first, then by weight. Click a check to jump to it.</p>` : ''}</div>`;
@@ -613,7 +613,7 @@ function renderScore(pane, c) {
   <div><small>Critical items not met</small><b>${c.overall.crit}</b></div><div><small>Rated</small><b>${c.rated}/${c.inScopeCount || '–'}</b></div></div>
   <p class="muted noprint">The score and rating come from the ratings only (Met, Partial, Not met). Filling in evidence or intake clears the completeness lines below but does not move the percentage. Change a rating and the score changes. One rating moves the overall score by about 1%, so the scorecard shows one decimal; the report rounds to whole numbers.</p>
   ${whyCard(c)}
-  <div class="card"><h2>Completeness check (all must be 0 before you leave)</h2>
+  <div class="card"><h2>Completeness check (all must be 0 before you leave)</h2><p class="muted noprint"><a href="how-scoring-works.html#complete" target="_blank" rel="noopener">What each line means</a></p>
   <div class="row noprint"><span class="muted">Calculated ${new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'})} from your latest entries.</span><button class="b ghost small" id="recalc">Recalculate</button></div>
   ${!c.tier ? '<p class="warn">Enter the staff count on Intake first. Until then no check is in scope.</p>' : ''}
   <table>${c.comp.map(([l, n], i) => { const items = compItems(c, i); return `<tr><td>${items.length ? `<details class="more"><summary>${esc(l)}</summary><ul>${items.join('')}</ul></details>` : esc(l)}</td><td class="${n ? 'nz' : 'zero'}">${n}</td></tr>`; }).join('')}</table>
@@ -621,7 +621,7 @@ function renderScore(pane, c) {
   <div class="card"><h2>Score by area</h2><div class="scroll"><table><thead><tr><th>Area</th><th>Rating</th><th>Score</th><th>Met</th><th>Partial</th><th>Not met</th><th>N/A</th><th>Not rated yet</th><th>Critical not met</th><th>Why</th></tr></thead><tbody>
   ${c.areas.map(x => `<tr><td>${x.name}</td><td>${x.rating ? `<span class="pill ${x.rating}">${x.rating}</span>` : ''}</td><td>${pct1(x.score)}</td><td>${x.met}</td><td>${x.part}</td><td>${x.nm}</td><td>${x.na}</td><td>${x.unrated}</td><td>${x.crit}</td><td class="small">${esc(ratingReason(x))}</td></tr>`).join('')}
   </tbody></table></div>
-  <p class="muted">Met = 2 points, Partial = 1, Not met = 0. N/A and unrated items don't count. Green: 80%+ and no Critical Not met. Yellow: 50 to 79% and no Critical Not met. Red: under 50% or any Critical Not met.</p></div>
+  <p class="muted">Met = 2 points, Partial = 1, Not met = 0. N/A and unrated items don't count. Green: 80%+ and no Critical Not met. Yellow: 50 to 79% and no Critical Not met. Red: under 50% or any Critical Not met. <a href="how-scoring-works.html#colors" target="_blank" rel="noopener">More on how scoring works</a>.</p></div>
   <div class="card"><h2>Before you leave</h2><ol>
   <li>Every line of the Completeness check is 0.</li>
   <li>Couldn't verify: ask about each item below. If they can show you now, set Evidence status to Verified and re-rate.<br>${c.cantVerify.length ? c.cantVerify.map(r => `<a href="#a/${A.id}/s${SESSIONS.indexOf(r.c.session) + 1}" data-jump="${r.c.id}">${esc(r.c.check)}</a>`).join('; ') : '<span class="muted">Nothing to verify.</span>'}</li>
@@ -716,6 +716,7 @@ function renderReport(pane, c) {
       ${frozen ? `<span>Frozen ${esc(fmtTime(A.frozenAt))}. No rating changes after this point.</span><button class="b ghost small" id="unfreeze">Reopen for changes</button>`
         : `<button class="b" id="freeze" ${c.compOk ? '' : 'disabled'}>Mark final (freeze ratings)</button>`}
       <button class="b ghost" id="printBtn">Print or save as PDF</button>
+      <a class="b ghost" href="how-scoring-works.html#top" target="_blank" rel="noopener">How the ranking and colors work</a>
     </div>
     <details class="more"><summary>Quality check before sending (every item must be yes)</summary><ol>
       <li>Overall and area ratings match the Scorecard.</li><li>Top 3 are ranks 1 to 3, in that order.</li><li>Top 10 targets follow the 30/60/90 rule.</li>
