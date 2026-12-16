@@ -406,7 +406,7 @@ function renderIntake(pane, c, frozen) {
   <div class="card"><h2>Client intake</h2><p class="muted">Fill every answer before the first interview. Write "None" rather than leaving a blank. Enter the staff count first: it sets the size tier and which checks are in scope.</p>
   ${RULES.intake.map(f => `<label>${esc(f.label)} <small class="muted" style="font-weight:400">${esc(f.why)}</small>
     ${f.optional ? '' : ''}${f.key === 'r4' ? `<input data-in="${f.key}" inputmode="numeric" value="${esc(A.intake[f.key])}">` : `<input data-in="${f.key}" value="${esc(A.intake[f.key])}">`}</label>`).join('')}
-  <p id="tierNote" class="note">${c.tier ? `Size tier: <b>${c.tier}</b> (Small 1 to 10, Medium 11 to 50, Larger 51+).${c.tier === 'Small' ? ' GV-05, GV-06, PR-15, RS-05 and RC-05 are not assessed.' : ''}` : 'Size tier appears once the staff count is entered.'}</p>
+  <p id="tierNote" class="note">${c.tier ? `Size tier: <b>${c.tier}</b> (Small 1 to 10, Medium 11 to 50, Larger 51+).${c.tier === 'Small' ? ' GV-05, GV-06, PR-15, RS-05 and RC-05 are not assessed. The owner or IT provider counts wherever a check asks for a named person.' : ''}` : 'Size tier appears once the staff count is entered.'}</p>
   </div>
   <div class="card"><h2>Document request</h2><p class="muted">Send with the intake form; mark each one before the interview.</p>${RULES.docsNote ? `<p class="note">${esc(RULES.docsNote)}</p>` : ''}
   <div class="scroll"><table><thead><tr><th>Document</th><th>Used for</th><th>Status</th></tr></thead><tbody>
@@ -516,7 +516,7 @@ document.addEventListener('paste', e => {
 });
 function renderSession(pane, c, session, frozen) {
   const rs = c.rows.filter(r => r.c.session === session);
-  let html = `<div class="card"><h2>${esc(session.replace(/^\d /, ''))}</h2><p class="muted">${sessionHint(session)}</p></div>`;
+  let html = `<div class="card"><h2>${esc(session.replace(/^\d /, ''))}</h2><p class="muted">${sessionHint(session)}</p>${c.tier === 'Small' && RULES.smallRule ? `<p class="note"><b>Small business:</b> ${esc(RULES.smallRule.replace(/^Small \(1 to 10 staff\): /, ''))} Checks with a lighter Small bar show "(applies: Small)".</p>` : ''}</div>`;
   let area = '';
   for (const r of rs) {
     if (r.c.area !== area) { area = r.c.area; html += `<h3 class="area-h">${esc(area)}</h3>`; }
