@@ -16,7 +16,7 @@ const SESSIONS = ['1 Pre-work','2 Documents','3 Owner interview','4 Finance inte
 const WPTS = {Critical:5, High:3, Normal:1};
 const EFF = ['S','M','L'];
 const LOSS = ['Money loss','Account takeover','Ransomware or outage','Data exposure','Detection and response','Governance'];
-const EV = ['Verified','Told only','Not collected'];
+const EV = ['Collected','Told only','Not collected'];   // 'Collected' = you saw the proof yourself (was 'Verified')
 const today = () => new Date().toISOString().slice(0,10);
 const fmtTime = iso => iso ? new Date(iso).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : '';
 const pct = x => x == null ? '' : Math.round(x*100) + '%';
@@ -225,7 +225,7 @@ function compute(a) {
     ['Rows without evidence status', ins.filter(r => !r.v.evStatus).length],
     ['Rows without evidence', ins.filter(r => !hasEvidence(r)).length],
     ['Open safeguards without a Fix ID', rows.filter(r => r.score > 0 && !r.c.fixId).length],
-    ['Met without required verification', ins.filter(r => r.v.rating === 'Met' && (r.c.method === 'Tech check' || r.c.method === 'Document') && r.v.evStatus !== 'Verified').length],
+    ['Met without collected evidence', ins.filter(r => r.v.rating === 'Met' && (r.c.method === 'Tech check' || r.c.method === 'Document') && r.v.evStatus !== 'Collected').length],
     ['N/A used where not allowed', ins.filter(r => r.v.rating === 'N/A' && !RULES.naAllowed.includes(r.c.id)).length],
     ['Out-of-scope rows that were rated', rows.filter(r => r.inScope === false && r.v.rating).length],
     ['Intake answers or document statuses missing', intakeBlank]
@@ -364,6 +364,7 @@ function migrate(a) {
   const i = a.intake = a.intake || {};
   const move = (from, to) => { if (i[from] && !i[to]) i[to] = i[from]; delete i[from]; };
   move('r5', 'r5n'); move('r6', 'r6a'); move('r16', 'r16i');
+  for (const v of Object.values(a.checks || {})) if (v && v.evStatus === 'Verified') v.evStatus = 'Collected';
   return a;
 }
 const extraText = (c, v) => (c.fields || []).map(f => (v.extra || {})[f.key] ? `${f.label}: ${v.extra[f.key]}` : '').filter(Boolean);
@@ -494,7 +495,7 @@ function checkCard(r, tier, frozen) {
   const opts = ['Met', 'Partial', 'Not met'].concat(RULES.naAllowed.includes(c.id) ? ['N/A'] : []);
   const noPartial = /no partial/i.test(c.partialIf);
   const warns = [];
-  if (r.inScope && v.rating === 'Met' && (c.method === 'Tech check' || c.method === 'Document') && v.evStatus !== 'Verified') warns.push(`${c.method} rows can be Met only with Evidence status Verified.`);
+  if (r.inScope && v.rating === 'Met' && (c.method === 'Tech check' || c.method === 'Document') && v.evStatus !== 'Collected') warns.push(`${c.method} rows can be Met only with Evidence status Collected.`);
   if (r.inScope === false && v.rating) warns.push('Out of scope for this size tier but rated. Clear the rating.');
   if (r.inScope && v.rating === 'Partial' && noPartial) warns.push('This item has no Partial. Rate Met or Not met.');
   const docs = docsFor(c.id).map(d => `${d.doc}: <b>${esc(A.docs[d.key] || 'status not set')}</b>`);
@@ -519,7 +520,7 @@ function checkCard(r, tier, frozen) {
     ${v.rating ? `<button type="button" data-rate="${c.id}" data-v="" class="clear" style="border-style:dashed">Clear</button>` : ''}</div>
   ${(c.fields || []).length ? `<div class="fill2">${c.fields.map(f => { const val = (v.extra || {})[f.key] || ''; const k = `${c.id}|x.${f.key}`;
     return `<label>${esc(f.label)}${f.type === 'select' ? `<select data-f="${k}"><option value=""></option>${f.options.map(o => `<option ${val === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>` : `<input data-f="${k}" ${f.type === 'date' ? 'type="date"' : ''} value="${esc(val)}" placeholder="${esc(f.placeholder || '')}">`}</label>`; }).join('')}</div>` : ''}
-  <div class="fill"><label>Evidence status<select data-f="${c.id}|evStatus"><option value=""></option>${EV.map(s => `<option ${v.evStatus === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+  <div class="fill"><label>Evidence status <small class="muted" style="font-weight:400">Collected = you saw the proof yourself, whatever it shows</small><select data-f="${c.id}|evStatus"><option value=""></option>${EV.map(s => `<option ${v.evStatus === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
     <label>Evidence (facts only) <small class="muted" style="font-weight:400">what you saw, read or were shown; shows in the report as "What we saw"</small>${(c.fields || []).length ? ' <small class="muted" style="font-weight:400">optional when the boxes above are filled</small>' : ''}<textarea data-f="${c.id}|evidence" rows="2">${esc(v.evidence)}</textarea></label></div>
   <div class="fill2"><label>Client-specific detail (goes in the report) <small class="muted" style="font-weight:400">only for Partial or Not met: the name, product or number the fix needs</small><input data-f="${c.id}|detail" value="${esc(v.detail)}" placeholder="e.g. Turn on DKIM for mainstreet.com in Microsoft 365"></label>
     <label>Assessor notes (never in the report) <small class="muted" style="font-weight:400">private reminders and follow-ups</small><input data-f="${c.id}|notes" value="${esc(v.notes)}"></label></div>
@@ -632,7 +633,7 @@ function refreshCard(id) {
 }
 function sessionHint(s) {
   return {
-    '1 Pre-work': 'No client time. Public lookups using the domain and website from Intake. Tech check rows can be Met only when Verified (screenshot).',
+    '1 Pre-work': 'No client time. Public lookups using the domain and website from Intake. Tech check rows can be Met only when Collected (screenshot).',
     '2 Documents': 'No client time. Rate from the documents received. If a document was Not received, write "Ask in Session 3" in Assessor notes and leave the row unrated until then.',
     '3 Owner interview': 'About 60 minutes. Collect any missing documents first and finish open Session 2 rows. Read each Steps question word for word and rate each row before moving on.',
     '4 Finance interview': 'About 15 minutes with the person who pays the bills (Intake: person who pays bills).',
@@ -689,7 +690,7 @@ function renderScore(pane, c) {
   <p class="muted">Met = 2 points, Partial = 1, Not met = 0. N/A and unrated items don't count. Green: 80%+ and no Critical Not met. Yellow: 50 to 79% and no Critical Not met. Red: under 50% or any Critical Not met. <a href="how-scoring-works.html#colors" target="_blank" rel="noopener">More on how scoring works</a>.</p></div>
   <div class="card"><h2>Before you leave</h2><ol>
   <li>Every line of the Completeness check is 0.</li>
-  <li>Couldn't verify: ask about each item below. If they can show you now, set Evidence status to Verified and re-rate.<br>${c.cantVerify.length ? c.cantVerify.map(r => `<a href="#a/${A.id}/s${SESSIONS.indexOf(r.c.session) + 1}" data-jump="${r.c.id}">${esc(r.c.check)}</a>`).join('; ') : '<span class="muted">Nothing to verify.</span>'}</li>
+  <li>Couldn't verify: ask about each item below. If they can show you now, set Evidence status to Collected and re-rate.<br>${c.cantVerify.length ? c.cantVerify.map(r => `<a href="#a/${A.id}/s${SESSIONS.indexOf(r.c.session) + 1}" data-jump="${r.c.id}">${esc(r.c.check)}</a>`).join('; ') : '<span class="muted">Nothing to verify.</span>'}</li>
   <li>For every Partial or Not met, capture any name, product or number the report needs in Client-specific detail. No callbacks.</li></ol></div>`;
   $('#recalc').onclick = () => renderAssessment();
   pane.addEventListener('click', e => { const j = e.target.closest('[data-jump]'); if (j) setTimeout(() => { const el = document.getElementById('c-' + j.dataset.jump); if (el) el.scrollIntoView({block: 'center'}); }, 60); });
@@ -701,7 +702,7 @@ function compItems(c, i) {
   if (i === 0) return ins.filter(r => !r.v.rating).map(link);
   if (i === 1) return ins.filter(r => !r.v.evStatus).map(link);
   if (i === 2) return ins.filter(r => !hasEvidence(r)).map(link);
-  if (i === 4) return ins.filter(r => r.v.rating === 'Met' && (r.c.method === 'Tech check' || r.c.method === 'Document') && r.v.evStatus !== 'Verified').map(link);
+  if (i === 4) return ins.filter(r => r.v.rating === 'Met' && (r.c.method === 'Tech check' || r.c.method === 'Document') && r.v.evStatus !== 'Collected').map(link);
   if (i === 5) return ins.filter(r => r.v.rating === 'N/A' && !RULES.naAllowed.includes(r.c.id)).map(link);
   if (i === 6) return c.rows.filter(r => r.inScope === false && r.v.rating).map(link);
   if (i === 7) return c.intakeMissing.map(m => `<li><a href="#a/${A.id}/intake">${esc(m)}</a></li>`);

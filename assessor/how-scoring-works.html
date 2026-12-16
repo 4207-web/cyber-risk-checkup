@@ -7,7 +7,7 @@
 <title>How scoring works – Assessor portal</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=2026-12-16i">
+<link rel="stylesheet" href="app.css?v=2026-12-16j">
 <style>
 main{max-width:900px}
 .say{background:#eaf6f0;border-left:4px solid var(--g);border-radius:8px;padding:10px 14px;margin:10px 0}
@@ -112,7 +112,7 @@ code{background:#eef3f5;padding:1px 5px;border-radius:4px}
 <tr><td>Rows without evidence status</td><td>In-scope safeguards with no Evidence status</td></tr>
 <tr><td>Rows without evidence</td><td>In-scope safeguards with no evidence text, no extra fields filled in and no screenshot</td></tr>
 <tr><td>Open safeguards without a Fix ID</td><td>Partial or Not met safeguards that don't map to a fix (should always be 0)</td></tr>
-<tr><td>Met without required verification</td><td>Tech-check or Document safeguards rated Met without Evidence status = Verified. Rule: a gap in evidence is never Met.</td></tr>
+<tr><td>Met without collected evidence</td><td>Tech-check or Document safeguards rated Met without Evidence status = Collected. Rule: a gap in evidence is never Met.</td></tr>
 <tr><td>N/A used where not allowed</td><td>N/A on anything other than GV-08, PR-05, PR-12, PR-22, PR-27</td></tr>
 <tr><td>Out-of-scope rows that were rated</td><td>Ratings on safeguards the size tier leaves out</td></tr>
 <tr><td>Intake answers or document statuses missing</td><td>Required intake answers and document statuses left blank (optional fields don't count)</td></tr></table>
@@ -154,7 +154,7 @@ code{background:#eef3f5;padding:1px 5px;border-radius:4px}
 <section class="card" id="fields"><h2>12. What goes in each field of a safeguard</h2>
 <table><tr><th>Field</th><th>What to put there</th><th>Where it shows</th></tr>
 <tr><td>Rating</td><td>Met, Partial, Not met (or N/A where allowed), strictly by the Met if / Partial if / Not met if rules on the card.</td><td>Scores, colors, report</td></tr>
-<tr><td>Evidence status</td><td>Verified = you saw it yourself (screen, document, lookup). Told only = the client said so but you couldn't see it. Not collected = you couldn't get it.</td><td>Report ("What we saw" and "Items we couldn't verify")</td></tr>
+<tr><td>Evidence status</td><td>Collected = you saw the proof yourself (screen, document, lookup, screenshot), whatever it shows. It says how you know, not whether the answer is good. Told only = the client said so but you couldn't see it. Not collected = you couldn't get it.</td><td>Report ("What we saw" and "Items we couldn't verify")</td></tr>
 <tr><td>Extra boxes (on some safeguards)</td><td>The specific facts the safeguard asks for, such as registrar and expiry date.</td><td>Report "What we saw" and External view</td></tr>
 <tr><td>Evidence (facts only)</td><td>What you saw, read or were shown, written so a stranger could check it. No opinions, no advice. Example: "EasyDMARC: SPF record found, 3 lookups, ends in -all."</td><td>Report "What we saw"</td></tr>
 <tr><td>Client-specific detail</td><td>Only for Partial or Not met: the name, product, number or place the fix needs for this client, written as what to do. Example: "Turn on DKIM for mainstreet.com in Microsoft 365." Leave it blank for Met. Don't repeat the evidence here.</td><td>Report: under the finding ("For client") and under the matching Top 10 fix</td></tr>
