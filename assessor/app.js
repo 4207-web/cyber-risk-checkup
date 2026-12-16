@@ -20,6 +20,7 @@ const EV = ['Verified','Told only','Not collected'];
 const today = () => new Date().toISOString().slice(0,10);
 const fmtTime = iso => iso ? new Date(iso).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : '';
 const pct = x => x == null ? '' : Math.round(x*100) + '%';
+const pct1 = x => x == null ? '' : (Math.round(x*1000)/10).toFixed(1) + '%';   // scorecard: one decimal so a single rating change is visible
 
 let RULES = LS.get('rules', null);
 let CONN = LS.get('conn', null);              // {owner, repo, token}
@@ -66,6 +67,7 @@ function summary(a) {
   return {client: a.client, updatedAt: a.updatedAt, status: a.status, progress: c.progress, tier: c.tier, rating: c.overall.rating};
 }
 function storeLocal(a, dirty) {
+  reloadIndex();
   LS.set('a.' + a.id, a);
   const prev = INDEX[a.id] || {};
   INDEX[a.id] = Object.assign({}, prev, summary(a), {file: 'assessments/' + a.id + '.json', dirty: dirty ?? prev.dirty ?? true});
@@ -80,39 +82,64 @@ function touch() {
 }
 
 /* ---------- Sync ---------- */
-async function push(id, keepalive) {
+// Pushes run one at a time so two saves never race each other (that caused false "conflicts").
+let pushChain = Promise.resolve();
+function push(id, keepalive) { pushChain = pushChain.then(() => pushNow(id, keepalive)).catch(() => {}); return pushChain; }
+const reloadIndex = () => { INDEX = LS.get('index', {}); };   // another portal tab may have changed it
+const newer = (x, y) => (x && x.updatedAt || '') > (y && y.updatedAt || '');
+// Two copies differ: keep the one edited most recently, back up the other on this device.
+function keepNewest(id, local, remote, remoteSha) {
+  if (newer(remote, local) || !local) {
+    if (local) LS.set('bak.' + id, local);
+    LS.set('a.' + id, remote);
+    INDEX[id] = Object.assign({}, INDEX[id] || {}, summary(remote), {file: 'assessments/' + id + '.json', sha: remoteSha, dirty: false, conflict: false, syncedAt: new Date().toISOString()});
+    if (A && A.id === id) A = migrate(remote);
+    return 'remote';
+  }
+  LS.set('bak.' + id, remote);
+  INDEX[id] = Object.assign({}, INDEX[id] || {}, {sha: remoteSha, dirty: true, conflict: false});
+  return 'local';
+}
+async function pushNow(id, keepalive) {
   if (!CONN || !CONN.token) return;
+  reloadIndex();
   const a = loadLocal(id), ix = INDEX[id];
   if (!a || !ix || !ix.dirty) return;
   syncing = true; setSaveState();
+  const put = sha => ghPut(ix.file, JSON.stringify(a, null, 1), sha, `${a.client}: update ${a.updatedAt.slice(0,16).replace('T',' ')}`, keepalive);
   try {
-    const text = JSON.stringify(a, null, 1);
-    const sha = await ghPut(ix.file, text, ix.sha, `${a.client}: update ${a.updatedAt.slice(0,16).replace('T',' ')}`, keepalive);
+    let sha;
+    try { sha = await put(ix.sha); }
+    catch (e) {
+      if (e.status !== 409 && e.status !== 422) throw e;
+      // GitHub's copy changed since we last saw it: compare dates and keep the newest.
+      const got = await ghGet(ix.file);
+      if (!got) sha = await put(undefined);
+      else if (keepNewest(id, a, JSON.parse(got.text), got.sha) === 'local') sha = await put(got.sha);
+      else { saveIndex(); throw Object.assign(new Error(''), {handled: true}); }
+    }
+    reloadIndex();
     if ((loadLocal(id) || {}).updatedAt === a.updatedAt) INDEX[id].dirty = false;
-    INDEX[id].sha = sha; INDEX[id].syncedAt = new Date().toISOString(); saveIndex(); lastErr = '';
+    INDEX[id].sha = sha; INDEX[id].conflict = false; INDEX[id].syncedAt = new Date().toISOString(); saveIndex(); lastErr = '';
   } catch (e) {
-    lastErr = (e.status === 409 || e.status === 422) ? 'GitHub has a newer copy. Open the list and sync to resolve.' : e.message;
-    if (e.status === 409 || e.status === 422) INDEX[id].conflict = true, saveIndex();
+    if (!e.handled) lastErr = e.message;
   }
   syncing = false; setSaveState();
 }
 async function pullAll() {
   if (!CONN || !CONN.token) return 'Not connected';
+  await pushChain;
   const list = await gh('contents/assessments') || [];
+  reloadIndex();
   const remote = {};
   for (const f of list) if (f.type === 'file' && f.name.endsWith('.json')) remote[f.name.slice(0, -5)] = f.sha;
   for (const [id, sha] of Object.entries(remote)) {
     const ix = INDEX[id];
     if (ix && ix.sha === sha) continue;
-    if (ix && ix.dirty) {
-      const keep = confirm(`"${ix.client}" was changed on this device and on GitHub.\n\nOK = keep this device's version (it replaces the GitHub copy).\nCancel = use the GitHub version (this device's changes are discarded).`);
-      if (keep) { ix.sha = sha; ix.conflict = false; saveIndex(); await push(id); continue; }
-    }
     const got = await ghGet('assessments/' + id + '.json');
     if (!got) continue;
-    const a = JSON.parse(got.text);
-    LS.set('a.' + id, a);
-    INDEX[id] = Object.assign({}, summary(a), {file: 'assessments/' + id + '.json', sha: got.sha, dirty: false, syncedAt: new Date().toISOString()});
+    // Never let an older GitHub copy replace newer work on this device.
+    keepNewest(id, loadLocal(id), JSON.parse(got.text), got.sha);
   }
   for (const [id, ix] of Object.entries(INDEX)) {
     if (!remote[id] && ix.sha && !ix.dirty) { ix.removedRemotely = true; }
@@ -552,15 +579,16 @@ function sessionHint(s) {
 function renderScore(pane, c) {
   pane.innerHTML = `
   <div class="kpis"><div><small>Overall rating</small><b>${c.overall.rating ? `<span class="pill ${c.overall.rating}" style="font-size:18px">${c.overall.rating}</span>` : '–'}</b></div>
-  <div><small>Overall score</small><b>${pct(c.overall.score) || '–'}</b></div><div><small>Size tier</small><b>${c.tier || '–'}</b></div>
+  <div><small>Overall score</small><b>${pct1(c.overall.score) || '–'}</b></div><div><small>Size tier</small><b>${c.tier || '–'}</b></div>
   <div><small>Critical items not met</small><b>${c.overall.crit}</b></div><div><small>Rated</small><b>${c.rated}/${c.inScopeCount || '–'}</b></div></div>
+  <p class="muted noprint">The score and rating come from the ratings only (Met, Partial, Not met). Filling in evidence or intake clears the completeness lines below but does not move the percentage. Change a rating and the score changes. One rating moves the overall score by about 1%, so the scorecard shows one decimal; the report rounds to whole numbers.</p>
   <div class="card"><h2>Completeness check (all must be 0 before you leave)</h2>
   <div class="row noprint"><span class="muted">Calculated ${new Date().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'})} from your latest entries.</span><button class="b ghost small" id="recalc">Recalculate</button></div>
   ${!c.tier ? '<p class="warn">Enter the staff count on Intake first. Until then no check is in scope.</p>' : ''}
   <table>${c.comp.map(([l, n], i) => { const items = compItems(c, i); return `<tr><td>${items.length ? `<details class="more"><summary>${esc(l)}</summary><ul>${items.join('')}</ul></details>` : esc(l)}</td><td class="${n ? 'nz' : 'zero'}">${n}</td></tr>`; }).join('')}</table>
   </div>
   <div class="card"><h2>Score by area</h2><div class="scroll"><table><thead><tr><th>Area</th><th>Rating</th><th>Score</th><th>Met</th><th>Partial</th><th>Not met</th><th>N/A</th><th>Not rated yet</th><th>Critical not met</th></tr></thead><tbody>
-  ${c.areas.map(x => `<tr><td>${x.name}</td><td>${x.rating ? `<span class="pill ${x.rating}">${x.rating}</span>` : ''}</td><td>${pct(x.score)}</td><td>${x.met}</td><td>${x.part}</td><td>${x.nm}</td><td>${x.na}</td><td>${x.unrated}</td><td>${x.crit}</td></tr>`).join('')}
+  ${c.areas.map(x => `<tr><td>${x.name}</td><td>${x.rating ? `<span class="pill ${x.rating}">${x.rating}</span>` : ''}</td><td>${pct1(x.score)}</td><td>${x.met}</td><td>${x.part}</td><td>${x.nm}</td><td>${x.na}</td><td>${x.unrated}</td><td>${x.crit}</td></tr>`).join('')}
   </tbody></table></div>
   <p class="muted">Met = 2 points, Partial = 1, Not met = 0. N/A and unrated items don't count. Green: 80%+ and no Critical Not met. Yellow: 50 to 79% and no Critical Not met. Red: under 50% or any Critical Not met.</p></div>
   <div class="card"><h2>Before you leave</h2><ol>
