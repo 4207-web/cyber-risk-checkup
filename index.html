@@ -64,6 +64,10 @@ nav div a{text-decoration:none;padding:8px 0}
 .fix li small{display:block;color:var(--soft);font-size:13px}
 .pilot{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
 .big{font-family:"Space Grotesk",sans-serif;font-size:clamp(44px,7vw,80px);line-height:1;color:var(--hot);margin-bottom:8px}
+.who{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:center;margin-bottom:18px}
+.who>div:last-child{flex:1 1 260px}.who h2{margin-bottom:.3em}.who p{margin:0}
+.face{position:relative;flex:none;width:132px;height:132px;border-radius:50%;overflow:hidden;background:var(--deep);color:#e6f4f9;border:3px solid var(--hot);display:grid;place-items:center;font:700 42px "Space Grotesk",system-ui,sans-serif}
+.face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 25%}
 .check{list-style:none;padding:0;margin:0}
 .check li{padding:10px 0 10px 30px;border-top:1px solid var(--line);position:relative}
 .check li::before{content:"";position:absolute;left:4px;top:17px;width:12px;height:7px;border-left:3px solid var(--hot);border-bottom:3px solid var(--hot);transform:rotate(-45deg)}
@@ -135,8 +139,14 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px 40px;justify-content:space-betwe
 
 <section class="band" id="about" style="padding-top:0"><div class="in get">
   <div>
-    <h2>Who you'll be working with</h2>
-    <p class="lead">I'm Brian Collentine, and I do every checkup myself. I live and work in Fort Wayne.</p>
+    <div class="who">
+      <!-- Headshot: upload assets/headshot.jpg and it replaces the initials. -->
+      <div class="face"><span aria-hidden="true">BC</span><img src="assets/headshot.jpg" alt="Brian Collentine" onerror="this.remove()"></div>
+      <div>
+        <h2>Who you'll be working with</h2>
+        <p class="lead">I'm Brian Collentine, and I do every checkup myself. I live and work in Fort Wayne.</p>
+      </div>
+    </div>
     <p>I've spent more than 20 years working in IT and security for organizations that can't afford to get it wrong: community banks, a health plan and a medical practice with 15 offices. Most recently I was chief information officer at a community bank, where I reported on security and risk to its board.</p>
     <p>Along the way I've owned the IT budget, managed the outside IT company and explained the risks to people who don't work in technology. The checkup is built the same way: what matters, why, and what to do first.</p>
     <a class="btn ghost" href="https://www.linkedin.com/in/brian-collentine/" target="_blank" rel="noopener">See my LinkedIn profile</a>
