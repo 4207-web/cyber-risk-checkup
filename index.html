@@ -91,12 +91,12 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px 40px;justify-content:space-betwe
 <body>
 <nav>
   <b>Cyber Risk Checkup</b>
-  <div><a href="#check">What we check</a><a href="#how">How it works</a><a href="#get">What you get</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a><a href="quick-check/">5-minute check</a><a href="email-security/">Email security guide</a><a href="#contact">Contact</a></div>
+  <div><a href="#check">What we check</a><a href="#how">How it works</a><a href="#get">What you get</a><a href="#pilot">Pilot program</a><a href="#faq">FAQ</a><a href="quick-check/">5-minute check</a><a href="email-security/">Email security guide</a><a href="#contact">Contact</a></div>
 </nav>
 
 <section class="band"><div class="in hero">
   <div>
-    <span class="pill">Small business cybersecurity · Fort Wayne area and remote</span>
+    <span class="pill">Now looking for a few pilot businesses · Fort Wayne area and remote</span>
     <h1>AI made old scams more convincing. Find out if your business is exposed.</h1>
     <p class="lead">A plain-language cybersecurity checkup for businesses with 1 to 250 staff. You get a one-page scorecard, a written report and a top-10 fix list you can act on, built on the NIST framework written for small businesses.</p>
     <div class="ctas"><a class="btn" href="#book">Book a 20-minute call</a><a class="btn ghost" href="quick-check/">Take the 5-minute check</a><a class="btn ghost" href="email-security/">Email security guide</a></div>
@@ -133,18 +133,19 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px 40px;justify-content:space-betwe
   </div>
 </div></section>
 
-<section class="band dark" id="pricing"><div class="in pilot">
+<section class="band dark" id="pilot"><div class="in pilot">
   <div>
-    <h2 style="color:#fff">Fixed prices by company size</h2>
-    <p>One price, agreed before we start. It covers the full checkup, all four deliverables and the readout call. No hourly billing and no surprise add-ons.</p>
-    <a class="btn" href="#book">Book a 20-minute fit call</a>
+    <h2 style="color:#fff">Become a pilot business</h2>
+    <p>I'm working with a small number of local businesses as pilot clients while I refine the checkup. You get the full checkup, all four deliverables and the readout call. In return I ask for honest feedback afterwards and, only if you're happy with it, a short testimonial.</p>
+    <a class="btn" href="#book">Ask about a pilot spot</a>
   </div>
   <div>
-    <div class="tiers">
-      <div><small>1 to 10 staff</small><b>$995+</b></div>
-      <div><small>11 to 50 staff</small><b>$2,500+</b></div>
-      <div><small>51 to 250 staff</small><b>$5,000+</b></div>
-    </div>
+    <ul class="check">
+      <li>Businesses with 1 to 250 staff</li>
+      <li>About two hours of the owner's or office manager's time</li>
+      <li>Remote, read-only and confidential</li>
+      <li>Only a few pilot spots available</li>
+    </ul>
   </div>
 </div></section>
 <section class="band" id="guide"><div class="in">
@@ -180,7 +181,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:16px 40px;justify-content:space-betwe
 <section class="band dark" id="book"><div class="in contact" id="contact">
   <div>
     <h2 style="color:#fff">Book a 20-minute fit call</h2>
-    <p>We'll talk about your business, whether the checkup fits, and when it could start. No sales pitch and no obligation.</p>
+    <p>We'll talk about your business, whether the checkup fits, and when a pilot spot is open. No sales pitch and no obligation.</p>
     <div class="ctas"><a class="btn" data-booking href="#contact">Pick a time</a></div>
     <p class="note" data-booking-note style="color:#9fc0cc">Online booking is coming soon. Until then, the button opens an email and I'll reply with times.</p>
     <p><span data-site-owner>Brian Collentine</span><br>Fort Wayne, Indiana area and remote</p>
@@ -211,7 +212,7 @@ const docs=[['1 page','Owner summary','A red, yellow or green score for each are
 document.getElementById('docs').innerHTML=docs.map(([t,h,p])=>`<li><span>${t}</span><div><h3>${h}</h3><p>${p}</p></div></li>`).join('');
 const fixes=[['Turn on multi-factor login for every email account','About 2 hours · 30 days'],['Require a call-back on a known number before any wire or bank change','About 1 hour · 30 days'],['Set DMARC on your domain so others can\'t send email as you','About 1 hour · 30 days'],['Test restoring one file and one mailbox from backup','About half a day · 60 days'],['Adopt a one-page AI use policy for staff','About 2 hours · 60 days']];
 document.getElementById('fixes').innerHTML=fixes.map(([h,s])=>`<li>${esc(h)}<small>${s}</small></li>`).join('');
-const qs=[['Do you need passwords or admin access?','No. You stay in control. For the Microsoft 365 or Google review, you either share your screen while we look together or grant temporary read-only access that you remove afterwards.'],['Will this disrupt my staff?','No. Only the owner or office manager is involved, for about two hours in total. Staff don\'t need to do anything.'],['Will you fix the problems you find?','The checkup is the diagnosis. You can fix things yourself, hand the list to your current IT provider, or ask for help with the fixes separately.'],['Who sees my results?','Only you. Findings are never shared or published, and your business is never named without your written approval.'],['Is this useful for cyber insurance?','Many insurers now ask about multi-factor login, backups and incident plans. The report covers these, so it helps you answer the application honestly.']];
+const qs=[['Do you need passwords or admin access?','No. You stay in control. For the Microsoft 365 or Google review, you either share your screen while we look together or grant temporary read-only access that you remove afterwards.'],['Will this disrupt my staff?','No. Only the owner or office manager is involved, for about two hours in total. Staff don\'t need to do anything.'],['Will you fix the problems you find?','The checkup is the diagnosis. You can fix things yourself, hand the list to your current IT provider, or ask for help with the fixes separately.'],['Who sees my results?','Only you. Pilot findings are never shared or published, and any testimonial is used only with your written approval.'],['Is this useful for cyber insurance?','Many insurers now ask about multi-factor login, backups and incident plans. The report covers these, so it helps you answer the application honestly.']];
 document.getElementById('qs').innerHTML=qs.map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
 }
 </script>
