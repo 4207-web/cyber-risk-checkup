@@ -11,6 +11,10 @@ Live at https://4207-web.github.io/cyber-risk-checkup/ (portal: `/assessor/`).
 
 Contact email, owner name and the booking link are in `assets/config.js`. Put the Microsoft Bookings link in `bookingUrl` when it exists; until then "Pick a time" opens an email.
 
+## Headshot
+
+Upload a photo named exactly `headshot.jpg` to the `assets/` folder. It replaces the "BC" initials in the homepage's "Who you'll be working with" section. A square photo of about 600 x 600 pixels works best.
+
 ## Custom domain later
 
 1. Buy the domain, then in this repo: Settings → Pages → Custom domain, enter it and save (GitHub adds a `CNAME` file).
