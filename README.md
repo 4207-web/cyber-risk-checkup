@@ -2,7 +2,7 @@
 
 This repo holds **only code**. It never holds client data or the checklist rules.
 
-- **Public site:** `index.html` (landing page), `quick-check/` (5-minute check), `email-security/` (SPF, DKIM and DMARC explained).
+- **Public site:** `index.html` (landing page), `quick-check/` (5-minute check), `email-security/` (SPF, DKIM and DMARC explained), `portal-tour/` (plain-language tour of the assessor portal with made-up sample data; share by link, not in the site menu).
 - **Assessor portal:** `assessor/`. Runs in the browser. It signs in to the private repo `cyber-risk-checkup-data` with a fine-grained GitHub token, loads the rules from `rules/rules.json` there, and saves each assessment to `assessments/` as a commit. Every change is also kept on the device, and **Save to file / Load file** give a JSON backup you can open anywhere.
 
 Live at https://4207-web.github.io/cyber-risk-checkup/ (portal: `/assessor/`).
