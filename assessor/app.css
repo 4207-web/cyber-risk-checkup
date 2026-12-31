@@ -55,6 +55,7 @@ th{font-size:13px;color:var(--soft);font-weight:600}
 .rules div b{display:block;font-size:12px;color:var(--soft)}
 .rules .m b{color:var(--g)}.rules .p b{color:#8a6400}.rules .n b{color:var(--r)}
 .steps{background:#f6fbfd;border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:14px}
+.steps{white-space:pre-line}
 .steps b{font-size:12px;color:var(--soft);display:block}
 .sizerule{font-size:13px;margin:6px 0}
 .sizerule.hit{background:var(--ybg);padding:6px 10px;border-radius:8px}

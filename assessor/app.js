@@ -536,12 +536,33 @@ function renderIntake(pane, c, frozen) {
   <div class="card"><h2>Document request</h2><p class="muted">Send with the intake form; mark each one before the interview.</p>${RULES.docsNote ? `<p class="note">${esc(RULES.docsNote)}</p>` : ''}
   <div class="scroll"><table><thead><tr><th>Document</th><th>Used for</th><th>Status</th></tr></thead><tbody>
   ${RULES.documents.map(d => `<tr><td>${esc(d.doc)}</td><td>${esc(d.usedFor)}</td><td><select data-doc="${d.key}"><option value=""></option>${RULES.docStatuses.map(s => `<option ${A.docs[d.key] === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></td></tr>`).join('')}
-  </tbody></table></div></div></fieldset>`;
+  </tbody></table></div></div></fieldset>${prepCards()}`;
+  pane.addEventListener('click', async e => {
+    const b = e.target.closest('[data-prep]'); if (!b) return;
+    const ta = pane.querySelector(`[data-preptext="${b.dataset.prep}"]`);
+    try { await navigator.clipboard.writeText(ta.value); b.textContent = 'Copied'; } catch (err) { ta.focus(); ta.select(); b.textContent = 'Selected: press Ctrl+C'; }
+    setTimeout(() => { b.textContent = 'Copy message'; }, 2500);
+  });
   pane.addEventListener('input', e => {
     const k = e.target.dataset.in;
     if (k) { A.intake[k] = e.target.value; if (k === 'r3' && e.target.value.trim()) A.client = e.target.value.trim(); touch(); if (k === 'r4') { const t = tierOf(A); $('#tierNote').innerHTML = t ? `Size tier: <b>${t}</b>. Reopen a session tab to see which safeguards are in scope.` : 'Size tier appears once the staff count is entered.'; } }
   });
   pane.addEventListener('change', e => { const k = e.target.dataset.doc; if (k) { A.docs[k] = e.target.value; touch(); } });
+}
+
+/* ---------- Prep lists (one message per person, sent before the call) ---------- */
+function prepText(p) {
+  const name = String(A.intake[p.field] || '').trim(), dates = String(A.intake.r18 || '').trim();
+  const lines = [`Hi${name && !/^(none|unsure|n\/a)$/i.test(name) ? ' ' + name.replace(/\s*\(.*\)\s*$/, '') : ''},`, '',
+    `Here is what to have ready for your part of the ${A.client} Cyber Risk Checkup${dates ? ' (' + dates + ')' : ''}. Plan on about ${p.minutes} minutes. ${p.intro}`, '', 'Please have ready:', ...p.items.map(i => '- ' + i)];
+  if (p.docs) lines.push('', 'Documents to send before the call. If you don\'t have one, just say so; that is a normal answer:', ...RULES.documents.map(d => '- ' + d.doc));
+  return lines.concat('', 'Thank you,', String(A.intake.r20 || '').trim()).join('\n');
+}
+function prepCards() {
+  if (!(RULES.prep || []).length) return '';
+  return `<div class="card"><h2>Prep lists to send</h2><p class="muted">Send one message to each person about a week before the call, so nobody is asked for something they didn't expect. Names and dates fill in from Intake; reopen this tab after changing them. If one person has two roles, send both.</p>
+  ${RULES.prep.map((p, i) => `<details class="more"><summary>${esc(p.who)}${A.intake[p.field] ? ': ' + esc(A.intake[p.field]) : ''} (${esc(p.session)}, about ${esc(p.minutes)} minutes)</summary>
+  <textarea data-preptext="${i}" rows="16" readonly aria-label="Prep message for ${esc(p.who)}">${esc(prepText(p))}</textarea><div class="row"><button type="button" class="b small" data-prep="${i}">Copy message</button></div></details>`).join('')}</div>`;
 }
 
 function sizeRuleHits(rule, tier) { return tier && rule && !/^Same at every size/i.test(rule) && new RegExp('\\b' + tier + '\\b', 'i').test(rule); }
@@ -641,7 +662,7 @@ document.addEventListener('paste', e => {
 });
 function renderSession(pane, c, session, frozen) {
   const rs = c.rows.filter(r => r.c.session === session);
-  let html = `<div class="card"><h2>${esc(session.replace(/^\d /, ''))}</h2><p class="muted">${sessionHint(session)}</p>${c.tier === 'Small' && RULES.smallRule ? `<p class="note"><b>Small business:</b> ${esc(RULES.smallRule.replace(/^Small \(1 to 10 staff\): /, ''))} Safeguards with a lighter Small bar show "(applies: Small)".</p>` : ''}</div>`;
+  let html = `<div class="card"><h2>${esc(session.replace(/^\d /, ''))}</h2><p class="muted">${sessionHint(session)}</p>${session[0] === '1' || !RULES.answerRule ? '' : `<p class="note"><b>One question at a time:</b> ask a numbered question, wait for the answer, then ask the next.</p><p class="note"><b>Which answer counts:</b> ${esc(RULES.answerRule)}</p>`}${c.tier === 'Small' && RULES.smallRule ? `<p class="note"><b>Small business:</b> ${esc(RULES.smallRule.replace(/^Small \(1 to 10 staff\): /, ''))} Safeguards with a lighter Small bar show "(applies: Small)".</p>` : ''}</div>`;
   let area = '';
   for (const r of rs) {
     if (r.c.area !== area) { area = r.c.area; html += `<h3 class="area-h">${esc(area)}</h3>`; }
@@ -694,9 +715,9 @@ function sessionHint(s) {
   return {
     '1 Pre-work': 'No client time. Public lookups using the domain and website from Intake. Tech check rows can be Met only when Collected (screenshot).',
     '2 Documents': 'No client time. Rate from the documents received. If a document was Not received, write "Ask in Session 3" in Assessor notes and leave the row unrated until then.',
-    '3 Owner interview': 'About 60 minutes. Collect any missing documents first and finish open Session 2 rows. Read each Steps question word for word and rate each row before moving on.',
+    '3 Owner interview': 'About 45 minutes. Collect any missing documents first and finish open Session 2 rows. Read each Steps question word for word and rate each row before moving on. Questions about computers, networks and backups wait for the IT person in Session 5.',
     '4 Finance interview': 'About 15 minutes with the person who pays the bills (Intake: person who pays bills).',
-    '5 Screen share': 'About 45 minutes with the platform admin. The client drives; you say where to click. Take a screenshot for every row, named by row ID.'
+    '5 Screen share': 'About 60 minutes with the IT person or provider (Intake: email platform admin). The client drives; you say where to click. Take a screenshot for every row, named by row ID.'
   }[s] + ' If the client doesn\'t know, rate Not met with Evidence "Client unable to answer". Never round up.';
 }
 
@@ -751,8 +772,28 @@ function renderScore(pane, c) {
   <li>Every line of the Completeness check is 0.</li>
   <li>Couldn't verify: ask about each item below. If they can show you now, set Evidence status to Collected and re-rate.<br>${c.cantVerify.length ? c.cantVerify.map(r => `<a href="#a/${A.id}/s${SESSIONS.indexOf(r.c.session) + 1}" data-jump="${r.c.id}">${esc(r.c.check)}</a>`).join('; ') : '<span class="muted">Nothing to verify.</span>'}</li>
   <li>For every Partial or Not met, capture any name, product or number the report needs in Client-specific detail. No callbacks.</li></ol></div>`;
+  pane.insertAdjacentHTML('beforeend', closingCard(c));
   $('#recalc').onclick = () => renderAssessment();
   pane.addEventListener('click', e => { const j = e.target.closest('[data-jump]'); if (j) setTimeout(() => { const el = document.getElementById('c-' + j.dataset.jump); if (el) el.scrollIntoView({block: 'center'}); }, 60); });
+}
+
+/* ---------- Closing script ---------- */
+function closingCard(c) {
+  const o = c.overall; if (!o.rating) return '';
+  const date = String(A.intake.r19 || '').trim(), n = o.crit;
+  const means = o.rating === 'Red' ? `It doesn't mean you've been hacked. It means ${n ? `${n} of the most serious protections ${n === 1 ? "isn't in place yet, and that comes" : "aren't in place yet, and those come"} first` : 'too many of the protections we looked at are missing or only partly in place'}.`
+    : o.rating === 'Yellow' ? `The most serious protections are at least partly in place, and there are still gaps worth closing.`
+    : `Most protections are in place, and none of the most serious ones are missing.`;
+  const good = c.working.length, top = c.fixes.slice(0, 3);
+  return `<div class="card" id="closing"><h2>Closing script</h2><p class="muted">Read this with the client before you hang up, and leave time for questions. ${c.compOk ? '' : '<b>Not final yet: finish the completeness check first.</b>'}</p>
+  <ol>
+  <li>"Thank you. I have what I need."</li>
+  ${good ? `<li>"${good} of the higher-priority protections ${good === 1 ? 'is' : 'are'} already in place."</li>` : ''}
+  <li>"Your overall color today is <b>${o.rating}</b>. ${esc(means)}"</li>
+  ${top.length ? `<li>"The report will list everything in order. The first ${top.length === 1 ? 'thing' : top.length + ' things'} to do ${top.length === 1 ? 'is' : 'are'}:"<ul>${top.map(x => `<li>${esc(x.f.title)} <span class="muted">(who: ${esc(x.f.who)})</span></li>`).join('')}</ul></li>` : ''}
+  <li>"What questions do you have about that?" Stop and answer them.</li>
+  <li>${date ? `"You'll have the written report by <b>${esc(date)}</b>, and then we'll go through it together in a 45-minute call."` : `<span class="warn">Agree a report date and enter it on <a href="#a/${A.id}/intake">Intake</a>.</span> Then say when they'll have the report, and that you'll go through it together in a 45-minute call.`}</li>
+  </ol></div>`;
 }
 
 function compItems(c, i) {
