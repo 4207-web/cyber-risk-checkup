@@ -781,14 +781,14 @@ function renderScore(pane, c) {
 function closingCard(c) {
   const o = c.overall; if (!o.rating) return '';
   const date = String(A.intake.r19 || '').trim(), n = o.crit;
-  const means = o.rating === 'Red' ? `It doesn't mean you've been hacked. It means ${n ? `${n} of the most serious protections ${n === 1 ? "isn't in place yet, and that comes" : "aren't in place yet, and those come"} first` : 'too many of the protections we looked at are missing or only partly in place'}.`
+  const means = o.rating === 'Red' ? `It doesn't mean you've been hacked. It means ${n ? `at least one of the protections we call critical is missing. ${n === 1 ? 'There is one' : `There are ${n}`}, and ${n === 1 ? 'it comes' : 'they come'} first` : 'too many of the protections we looked at are missing or only partly in place'}.`
     : o.rating === 'Yellow' ? `The most serious protections are at least partly in place, and there are still gaps worth closing.`
     : `Most protections are in place, and none of the most serious ones are missing.`;
-  const good = c.working.length, top = c.fixes.slice(0, 3);
+  const good = o.met, top = c.fixes.slice(0, 3);
   return `<div class="card" id="closing"><h2>Closing script</h2><p class="muted">Read this with the client before you hang up, and leave time for questions. ${c.compOk ? '' : '<b>Not final yet: finish the completeness check first.</b>'}</p>
   <ol>
   <li>"Thank you. I have what I need."</li>
-  ${good ? `<li>"${good} of the higher-priority protections ${good === 1 ? 'is' : 'are'} already in place."</li>` : ''}
+  <li>"We looked at ${o.scored} protections. ${good} ${good === 1 ? 'is' : 'are'} fully in place, ${o.part} ${o.part === 1 ? 'is' : 'are'} partly in place, and ${o.nm} ${o.nm === 1 ? 'is' : 'are'} missing."</li>
   <li>"Your overall color today is <b>${o.rating}</b>. ${esc(means)}"</li>
   ${top.length ? `<li>"The report will list everything in order. The first ${top.length === 1 ? 'thing' : top.length + ' things'} to do ${top.length === 1 ? 'is' : 'are'}:"<ul>${top.map(x => `<li>${esc(x.f.title)} <span class="muted">(who: ${esc(x.f.who)})</span></li>`).join('')}</ul></li>` : ''}
   <li>"What questions do you have about that?" Stop and answer them.</li>
